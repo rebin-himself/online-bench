@@ -48,6 +48,8 @@ export interface Translations {
     copyMarkdown: string;
     copyCsv: string;
     copied: string;
+    exportPng: string;
+    imageSaved: string;
     prevPage: string;
     nextPage: string;
     autoRoute: string;
@@ -91,6 +93,7 @@ export interface Translations {
     noOutputsWarning: string;
     pageLabel: string;
     rowsLabel: string;
+    pageSummary: string;
   };
   examplesModal: {
     title: string;
@@ -158,6 +161,8 @@ export const translations: Record<Locale, Translations> = {
       copyMarkdown: 'Copy Markdown',
       copyCsv: 'Copy CSV',
       copied: 'Copied!',
+      exportPng: 'Export PNG',
+      imageSaved: 'Saved PNG',
       prevPage: 'Prev',
       nextPage: 'Next',
       autoRoute: 'Auto-Route',
@@ -203,6 +208,7 @@ export const translations: Record<Locale, Translations> = {
         'No Indicator Light (LED) found. Add an LED to observe output columns.',
       pageLabel: 'Page',
       rowsLabel: 'rows',
+      pageSummary: 'Page {page} of {totalPages} ({shown} / {total} rows)',
     },
     examplesModal: {
       title: 'Example Lab Circuits',
@@ -287,6 +293,8 @@ export const translations: Record<Locale, Translations> = {
       copyMarkdown: 'کۆپی وەک Markdown',
       copyCsv: 'کۆپی وەک CSV',
       copied: 'کۆپیکرا!',
+      exportPng: 'وێنەی PNG',
+      imageSaved: 'وێنە پاشەکەوت کرا',
       prevPage: 'پێشوو',
       nextPage: 'دواتر',
       autoRoute: 'ڕێڕەوی خۆکار',
@@ -334,6 +342,7 @@ export const translations: Record<Locale, Translations> = {
         'هیچ گڵۆپێکی نیشاندەر (LED) نییە. گڵۆپێک زیاد بکە بۆ بینینی دەرچووەکان.',
       pageLabel: 'پەڕە',
       rowsLabel: 'ڕیز',
+      pageSummary: 'پەڕەی {page} لە {totalPages} ({shown} / {total} ڕیز)',
     },
     examplesModal: {
       title: 'بازنە نموونەییەکانی تاقیگە',

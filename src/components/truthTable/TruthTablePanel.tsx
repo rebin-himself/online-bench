@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Copy,
   FileSpreadsheet,
+  ImageDown,
   OctagonAlert,
   Table2,
   X,
@@ -14,7 +15,9 @@ import {
   formatTruthTableCsv,
   formatTruthTableMarkdown,
 } from '../../engine/truthTable';
+import { exportTruthTablePng } from '../../engine/truthTableImage';
 import { useI18n } from '../../i18n/I18nContext';
+import { useTheme } from '../../theme/ThemeContext';
 import type {
   CircuitComponent,
   Diagnostic,
@@ -82,7 +85,10 @@ export function TruthTablePanel({
   onHighlightComponents,
 }: TruthTablePanelProps) {
   const { t, dir } = useI18n();
+  const { theme } = useTheme();
   const [copiedFormat, setCopiedFormat] = useState<'md' | 'csv' | null>(null);
+  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [pngSaved, setPngSaved] = useState(false);
 
   useEffect(() => {
     if (!copiedFormat) return;
@@ -90,11 +96,18 @@ export function TruthTablePanel({
     return () => window.clearTimeout(timer);
   }, [copiedFormat]);
 
+  useEffect(() => {
+    if (!pngSaved) return;
+    const timer = window.setTimeout(() => setPngSaved(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [pngSaved]);
+
   if (!isOpen) return null;
 
   const compLabelById = new Map(components.map((c) => [c.id, c.label || c.type]));
   const hasInputsOrOutputs =
     table.inputComponents.length > 0 || table.outputComponents.length > 0;
+  const hasExportableRows = hasInputsOrOutputs && table.rows.length > 0;
 
   const handleCopy = async (format: 'md' | 'csv') => {
     const content =
@@ -104,6 +117,39 @@ export function TruthTablePanel({
     const ok = await copyToClipboard(content);
     if (ok) {
       setCopiedFormat(format);
+    }
+  };
+
+  const handleExportPng = async () => {
+    if (!hasExportableRows || isExportingPng) return;
+    setIsExportingPng(true);
+    try {
+      const isPartial =
+        table.isPaginated ||
+        table.totalPages > 1 ||
+        table.rows.length < table.totalRows;
+      const subtitle = isPartial
+        ? t.truthTablePanel.pageSummary
+            .replace('{page}', String(table.page))
+            .replace('{totalPages}', String(table.totalPages))
+            .replace('{shown}', String(Math.min(table.rows.length, 64)))
+            .replace('{total}', String(table.totalRows))
+        : undefined;
+
+      await exportTruthTablePng({
+        table,
+        theme,
+        title: t.truthTable,
+        subtitle,
+        pageRows: table.rows,
+        currentPage: table.page,
+        totalPages: table.totalPages,
+      });
+      setPngSaved(true);
+    } catch {
+      // Fail gracefully without throwing an unhandled rejection
+    } finally {
+      setIsExportingPng(false);
     }
   };
 
@@ -360,23 +406,23 @@ export function TruthTablePanel({
 
       {/* Footer Export Buttons */}
       {hasInputsOrOutputs && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/90">
           <button
             type="button"
             onClick={() => handleCopy('md')}
-            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.98] sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             {copiedFormat === 'md' ? (
               <>
-                <Check className="h-4 w-4 text-emerald-500" />
-                <span className="text-emerald-600 dark:text-emerald-400">
+                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span className="truncate text-emerald-600 dark:text-emerald-400">
                   {t.actions.copied}
                 </span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>{t.actions.copyMarkdown}</span>
+                <Copy className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.actions.copyMarkdown}</span>
               </>
             )}
           </button>
@@ -384,19 +430,40 @@ export function TruthTablePanel({
           <button
             type="button"
             onClick={() => handleCopy('csv')}
-            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.98] sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             {copiedFormat === 'csv' ? (
               <>
-                <Check className="h-4 w-4 text-emerald-500" />
-                <span className="text-emerald-600 dark:text-emerald-400">
+                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span className="truncate text-emerald-600 dark:text-emerald-400">
                   {t.actions.copied}
                 </span>
               </>
             ) : (
               <>
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>{t.actions.copyCsv}</span>
+                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.actions.copyCsv}</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={!hasExportableRows || isExportingPng}
+            onClick={handleExportPng}
+            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-2.5 text-[11px] font-semibold text-sky-700 shadow-xs transition hover:bg-sky-100/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:text-xs dark:border-sky-800/70 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
+          >
+            {pngSaved ? (
+              <>
+                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span className="truncate text-emerald-600 dark:text-emerald-400">
+                  {t.actions.imageSaved}
+                </span>
+              </>
+            ) : (
+              <>
+                <ImageDown className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.actions.exportPng}</span>
               </>
             )}
           </button>

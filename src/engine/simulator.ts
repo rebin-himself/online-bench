@@ -145,7 +145,22 @@ function deduplicateDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
   return unique;
 }
 
-export function simulateCircuit(circuit: CircuitState): SimulationResult {
+export interface CircuitNetDriver {
+  componentId: string;
+  pinId: string;
+  type: CircuitComponent['type'];
+}
+
+export interface CircuitNetMap {
+  pinToNet: Record<string, string>;
+  junctionToNet: Record<string, string>;
+  netDrivers: Record<string, CircuitNetDriver[]>;
+}
+
+function buildCircuitUnionFind(
+  circuit: CircuitState,
+  includeSpdtState = true,
+): { uf: UnionFind; validNodeKeys: Set<string> } {
   const validNodeKeys = new Set<string>();
   const uf = new UnionFind();
 
@@ -172,13 +187,89 @@ export function simulateCircuit(circuit: CircuitState): SimulationResult {
     }
   }
 
-  for (const comp of circuit.components) {
-    if (comp.type === 'SPDT') {
-      const comKey = ufPinKey(comp.id, 'com');
-      const throwPin = (comp.state ?? 0) === 1 ? 't1' : 't0';
-      uf.union(comKey, ufPinKey(comp.id, throwPin));
+  if (includeSpdtState) {
+    for (const comp of circuit.components) {
+      if (comp.type === 'SPDT') {
+        const comKey = ufPinKey(comp.id, 'com');
+        const throwPin = (comp.state ?? 0) === 1 ? 't1' : 't0';
+        uf.union(comKey, ufPinKey(comp.id, throwPin));
+      }
     }
   }
+
+  return { uf, validNodeKeys };
+}
+
+/**
+ * Builds a canonical net-connectivity lookup across all component pins and junctions
+ * for simulation and symbolic backward circuit tracing.
+ */
+export function buildCircuitNetMap(
+  circuit: CircuitState,
+  options: { includeSpdtState?: boolean } = {},
+): CircuitNetMap {
+  const includeSpdtState = options.includeSpdtState ?? true;
+  const { uf } = buildCircuitUnionFind(circuit, includeSpdtState);
+
+  const pinToNet: Record<string, string> = {};
+  const junctionToNet: Record<string, string> = {};
+  const netDrivers: Record<string, CircuitNetDriver[]> = {};
+
+  const pushDriver = (root: string, driver: CircuitNetDriver) => {
+    if (!netDrivers[root]) {
+      netDrivers[root] = [];
+    }
+    netDrivers[root].push(driver);
+  };
+
+  for (const comp of circuit.components) {
+    const def = COMPONENT_DEFS[comp.type];
+    for (const pinId of def.pins) {
+      const root = uf.find(ufPinKey(comp.id, pinId));
+      pinToNet[makePinKey(comp.id, pinId)] = root;
+    }
+
+    if (comp.type === 'VCC') {
+      pushDriver(uf.find(ufPinKey(comp.id, 'pos')), {
+        componentId: comp.id,
+        pinId: 'pos',
+        type: comp.type,
+      });
+      pushDriver(uf.find(ufPinKey(comp.id, 'neg')), {
+        componentId: comp.id,
+        pinId: 'neg',
+        type: comp.type,
+      });
+    } else if (comp.type === 'GND') {
+      pushDriver(uf.find(ufPinKey(comp.id, 'out')), {
+        componentId: comp.id,
+        pinId: 'out',
+        type: comp.type,
+      });
+    } else if (isGateType(comp.type)) {
+      pushDriver(uf.find(ufPinKey(comp.id, 'out')), {
+        componentId: comp.id,
+        pinId: 'out',
+        type: comp.type,
+      });
+    } else if (comp.type === 'SPDT' && !includeSpdtState) {
+      pushDriver(uf.find(ufPinKey(comp.id, 'com')), {
+        componentId: comp.id,
+        pinId: 'com',
+        type: comp.type,
+      });
+    }
+  }
+
+  for (const junc of circuit.junctions) {
+    junctionToNet[junc.id] = uf.find(ufJuncKey(junc.id));
+  }
+
+  return { pinToNet, junctionToNet, netDrivers };
+}
+
+export function simulateCircuit(circuit: CircuitState): SimulationResult {
+  const { uf } = buildCircuitUnionFind(circuit, true);
 
   const gates = circuit.components.filter((c) => isGateType(c.type));
   const vccs = circuit.components.filter((c) => c.type === 'VCC');

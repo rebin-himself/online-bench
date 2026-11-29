@@ -132,6 +132,14 @@ export function generateTruthTable(
   return {
     inputComponents,
     outputComponents,
+    inputColumns: inputComponents.map((c) => ({
+      componentId: c.id,
+      label: c.label || c.id,
+    })),
+    outputColumns: outputComponents.map((c) => ({
+      componentId: c.id,
+      label: c.label || c.id,
+    })),
     totalRows,
     page,
     pageSize,

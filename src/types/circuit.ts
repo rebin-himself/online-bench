@@ -85,9 +85,16 @@ export interface TruthTableRow {
   hasError: boolean;
 }
 
+export interface TruthTableColumn {
+  componentId: string;
+  label: string;
+}
+
 export interface TruthTableResult {
   inputComponents: CircuitComponent[];
   outputComponents: CircuitComponent[];
+  inputColumns?: TruthTableColumn[];
+  outputColumns?: TruthTableColumn[];
   totalRows: number;
   page: number;
   pageSize: number;
