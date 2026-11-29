@@ -185,12 +185,12 @@ export function computeTruthTableImageLayout(
 
   const cellPadX = 14;
   const indexMaxDigits = renderedRows.reduce(
-    (max, r) => Math.max(max, measure(String(r.index), FONT_INDEX)),
-    measure('#', FONT_INDEX),
+    (max, r) => Math.max(max, measure(`m${r.index}`, FONT_INDEX)),
+    measure('m', FONT_INDEX),
   );
   const indexWidth = Math.max(
     MIN_INDEX_COLUMN_WIDTH,
-    Math.ceil(indexMaxDigits + cellPadX * 1.5),
+    Math.ceil(indexMaxDigits + cellPadX * 1.5 + 8),
   );
 
   const rawColumns: Array<{
@@ -202,7 +202,7 @@ export function computeTruthTableImageLayout(
     {
       kind: 'index',
       id: '__index__',
-      label: '#',
+      label: 'm',
       width: indexWidth,
     },
   ];
@@ -378,7 +378,7 @@ export function computeTruthTableImageLayout(
         return {
           columnId: col.id,
           kind: 'index',
-          text: String(row.index),
+          text: `m${row.index}`,
           x: col.x,
           width: col.width,
         };
@@ -924,11 +924,11 @@ export async function renderTruthTableCanvas(
         ctx.fillStyle = palette.indexText;
         if (row.isLiveRow) {
           ctx.beginPath();
-          ctx.arc(cell.x + 11, centerY, 3, 0, Math.PI * 2);
+          ctx.arc(cell.x + 8, centerY, 2.75, 0, Math.PI * 2);
           ctx.fillStyle = '#10b981';
           ctx.fill();
           ctx.fillStyle = palette.indexText;
-          ctx.fillText(cell.text, centerX + 4, centerY);
+          ctx.fillText(cell.text, centerX + 5, centerY);
         } else {
           ctx.fillText(cell.text, centerX, centerY);
         }

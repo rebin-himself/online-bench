@@ -354,6 +354,7 @@ export function simplifyToMinimalSop(
   while (changed && uncovered.size > 0) {
     changed = false;
     for (const m of Array.from(uncovered)) {
+      if (!uncovered.has(m)) continue;
       const covering: number[] = [];
       for (let i = 0; i < primeImplicants.length; i++) {
         if (selectedIndices.has(i)) continue;

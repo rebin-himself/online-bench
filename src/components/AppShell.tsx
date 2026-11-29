@@ -4,6 +4,7 @@ import {
   Check,
   Cpu,
   Globe,
+  Grid2x2,
   Lightbulb,
   Maximize2,
   Moon,
@@ -36,8 +37,13 @@ import {
   type ComponentCategory,
 } from '../engine/componentDefs';
 import type { ExampleCircuit } from '../engine/examples';
-import { extractCircuitAlgebra } from '../engine/booleanAlgebra';
 import {
+  extractCircuitAlgebra,
+  type BooleanExprNode,
+} from '../engine/booleanAlgebra';
+import { normalizeAstForGates } from '../engine/booleanParser';
+import {
+  synthesizeCircuitFromEquations,
   synthesizeCircuitFromFormula,
   type SynthesizeCircuitResult,
 } from '../engine/booleanSynthesizer';
@@ -61,7 +67,28 @@ import {
   type SchematicCanvasHandle,
 } from './canvas/SchematicCanvas';
 import { AlgebraPanel } from './algebra/AlgebraPanel';
+import {
+  KMapStudio,
+  createInitialKMapState,
+  type KMapStudioState,
+} from './kmap/KMapStudio';
 import { TruthTablePanel } from './truthTable/TruthTablePanel';
+
+export type WorkspaceToolId = 'workbench' | 'kmap';
+
+const WORKSPACE_TOOLS: ReadonlyArray<{ id: WorkspaceToolId }> = [
+  { id: 'workbench' },
+  { id: 'kmap' },
+];
+
+function ToolIcon({ tool }: { tool: WorkspaceToolId }) {
+  switch (tool) {
+    case 'workbench':
+      return <Cpu className="h-3.5 w-3.5 shrink-0" />;
+    case 'kmap':
+      return <Grid2x2 className="h-3.5 w-3.5 shrink-0" />;
+  }
+}
 
 const CATEGORY_ORDER: ComponentCategory[] = [
   'power',
@@ -107,6 +134,10 @@ export function AppShell() {
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null);
   const [selectedJunctionId, setSelectedJunctionId] = useState<string | null>(
     null,
+  );
+  const [activeTool, setActiveTool] = useState<WorkspaceToolId>('workbench');
+  const [kmapState, setKmapState] = useState<KMapStudioState>(() =>
+    createInitialKMapState(),
   );
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [activePanel, setActivePanel] = useState<
@@ -471,9 +502,51 @@ export function AppShell() {
     [applyEdit],
   );
 
+  const handleBuildCircuitFromKMap = useCallback(
+    (
+      ast: BooleanExprNode,
+      variables: string[],
+      outputLabel = 'Y',
+    ): boolean => {
+      const normalized = normalizeAstForGates(ast);
+      const res = synthesizeCircuitFromEquations(
+        [
+          {
+            outputLabel,
+            rawAst: ast,
+            normalizedAst: normalized,
+            variables,
+            operationCount: 1,
+          },
+        ],
+        variables,
+      );
+      if (!res.ok) return false;
+
+      applyEdit(() => res.circuit);
+      canvasRef.current?.cancelWiring();
+      setSelectedComponentId(null);
+      setSelectedWireId(null);
+      setSelectedJunctionId(null);
+      setIsInspectorOpen(false);
+      setHighlightedComponentIds([]);
+      setTruthTablePage(1);
+      setActivePanel(null);
+      setActiveTool('workbench');
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          canvasRef.current?.fitView();
+        });
+      });
+      return true;
+    },
+    [applyEdit],
+  );
+
   // Global laptop keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activeTool !== 'workbench') return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
       const isEditingText =
@@ -571,6 +644,7 @@ export function AppShell() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activeTool,
     circuit.components,
     selectedComponentId,
     selectedWireId,
@@ -619,53 +693,85 @@ export function AppShell() {
               {t.appSubtitle}
             </p>
           </div>
+
+          {/* Desktop Extensible Workspace Tool Switcher */}
+          <nav
+            aria-label="Workspace tools"
+            role="tablist"
+            className="ms-2 hidden items-center rounded-xl bg-slate-100 p-1 md:inline-flex dark:bg-slate-800/90"
+          >
+            {WORKSPACE_TOOLS.map(({ id }) => {
+              const isActive = activeTool === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTool(id)}
+                  className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+                    isActive
+                      ? 'bg-white text-sky-700 shadow-2xs dark:bg-slate-900 dark:text-sky-300'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  <ToolIcon tool={id} />
+                  <span>{t.tools[id]}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => setIsExamplesOpen(true)}
-            aria-label={t.actions.examples}
-            title={t.actions.examples}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] sm:min-h-[40px] sm:min-w-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <BookOpen className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-            <span className="hidden sm:inline">{t.actions.examples}</span>
-          </button>
+          {activeTool === 'workbench' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsExamplesOpen(true)}
+                aria-label={t.actions.examples}
+                title={t.actions.examples}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] sm:min-h-[40px] sm:min-w-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <BookOpen className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+                <span className="hidden sm:inline">{t.actions.examples}</span>
+              </button>
 
-          <button
-            type="button"
-            disabled={circuit.components.length === 0}
-            onClick={() => setIsClearDialogOpen(true)}
-            aria-label={t.actions.clear}
-            title={t.actions.clear}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[40px] sm:min-w-[40px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+              <button
+                type="button"
+                disabled={circuit.components.length === 0}
+                onClick={() => setIsClearDialogOpen(true)}
+                aria-label={t.actions.clear}
+                title={t.actions.clear}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[40px] sm:min-w-[40px] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
 
-          <div className="hidden items-center gap-1 md:flex">
-            <button
-              type="button"
-              onClick={undo}
-              disabled={!canUndo}
-              aria-label={t.actions.undo}
-              title={`${t.actions.undo} (Ctrl+Z)`}
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <Undo2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={redo}
-              disabled={!canRedo}
-              aria-label={t.actions.redo}
-              title={`${t.actions.redo} (Ctrl+Shift+Z)`}
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <Redo2 className="h-4 w-4" />
-            </button>
-          </div>
+              <div className="hidden items-center gap-1 md:flex">
+                <button
+                  type="button"
+                  onClick={undo}
+                  disabled={!canUndo}
+                  aria-label={t.actions.undo}
+                  title={`${t.actions.undo} (Ctrl+Z)`}
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <Undo2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={redo}
+                  disabled={!canRedo}
+                  aria-label={t.actions.redo}
+                  title={`${t.actions.redo} (Ctrl+Shift+Z)`}
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <Redo2 className="h-4 w-4" />
+                </button>
+              </div>
+            </>
+          )}
 
           <button
             type="button"
@@ -691,57 +797,97 @@ export function AppShell() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setActivePanel((prev) => (prev === 'algebra' ? null : 'algebra'))
-            }
-            aria-pressed={activePanel === 'algebra'}
-            aria-label={t.algebra.title}
-            title={t.algebra.title}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] sm:min-h-[40px] ${
-              activePanel === 'algebra'
-                ? 'border-sky-600 bg-sky-600 text-white shadow-xs ring-2 ring-sky-500/25'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-            }`}
-          >
-            <span className="font-mono text-[12px] font-bold">f(x)</span>
-            <span className="hidden md:inline">{t.algebra.shortTitle}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setActivePanel((prev) =>
-                prev === 'truth-table' ? null : 'truth-table',
-              )
-            }
-            aria-pressed={activePanel === 'truth-table'}
-            className={`hidden min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-xs transition active:scale-[0.98] md:inline-flex ${
-              activePanel === 'truth-table'
-                ? 'bg-sky-700 text-white ring-2 ring-sky-500/30'
-                : 'bg-sky-600 text-white hover:bg-sky-700'
-            }`}
-          >
-            <Table2 className="h-4 w-4 shrink-0" />
-            <span>{t.truthTable}</span>
-            {diagCount > 0 && (
-              <span
-                className={`ms-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold ${
-                  hasErrorDiag
-                    ? 'bg-red-500 text-white'
-                    : 'bg-amber-400 text-slate-950'
+          {activeTool === 'workbench' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePanel((prev) =>
+                    prev === 'algebra' ? null : 'algebra',
+                  )
+                }
+                aria-pressed={activePanel === 'algebra'}
+                aria-label={t.algebra.title}
+                title={t.algebra.title}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] sm:min-h-[40px] ${
+                  activePanel === 'algebra'
+                    ? 'border-sky-600 bg-sky-600 text-white shadow-xs ring-2 ring-sky-500/25'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {diagCount}
-              </span>
-            )}
-          </button>
+                <span className="font-mono text-[12px] font-bold">f(x)</span>
+                <span className="hidden md:inline">{t.algebra.shortTitle}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePanel((prev) =>
+                    prev === 'truth-table' ? null : 'truth-table',
+                  )
+                }
+                aria-pressed={activePanel === 'truth-table'}
+                className={`hidden min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-xs transition active:scale-[0.98] md:inline-flex ${
+                  activePanel === 'truth-table'
+                    ? 'bg-sky-700 text-white ring-2 ring-sky-500/30'
+                    : 'bg-sky-600 text-white hover:bg-sky-700'
+                }`}
+              >
+                <Table2 className="h-4 w-4 shrink-0" />
+                <span>{t.truthTable}</span>
+                {diagCount > 0 && (
+                  <span
+                    className={`ms-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold ${
+                      hasErrorDiag
+                        ? 'bg-red-500 text-white'
+                        : 'bg-amber-400 text-slate-950'
+                    }`}
+                  >
+                    {diagCount}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Mobile Slim Horizontally Scrollable Tool-Tab Bar */}
+      <nav
+        aria-label="Workspace tools"
+        role="tablist"
+        className="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-3 md:hidden dark:border-slate-800 dark:bg-slate-900"
+      >
+        {WORKSPACE_TOOLS.map(({ id }) => {
+          const isActive = activeTool === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTool(id)}
+              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
+                isActive
+                  ? 'bg-sky-600 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
+            >
+              <ToolIcon tool={id} />
+              <span>{t.tools[id]}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Main Content Area: Workbench */}
+      <div
+        className={
+          activeTool === 'workbench'
+            ? 'flex min-h-0 flex-1 overflow-hidden'
+            : 'hidden'
+        }
+      >
         {/* Desktop Start-Side Component Dock */}
         <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white p-3 md:flex dark:border-slate-800 dark:bg-slate-900">
           <div className="space-y-4">
@@ -907,10 +1053,14 @@ export function AppShell() {
         />
       </div>
 
-      {/* Mobile Bottom Component Category Bar */}
+      {/* Mobile Bottom Component Category Bar (Workbench only) */}
       <nav
         aria-label="Component Palette"
-        className="flex shrink-0 flex-col border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-900"
+        className={
+          activeTool === 'workbench'
+            ? 'flex shrink-0 flex-col border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-slate-800 dark:bg-slate-900'
+            : 'hidden'
+        }
       >
         <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 px-2 py-1.5 dark:border-slate-800">
           {itemsByCategory(activeMobileCategory).map((type) => (
@@ -953,6 +1103,22 @@ export function AppShell() {
           })}
         </div>
       </nav>
+
+      {/* Full-Screen K-Map Studio */}
+      <div
+        className={
+          activeTool === 'kmap'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'hidden'
+        }
+      >
+        <KMapStudio
+          state={kmapState}
+          setState={setKmapState}
+          circuitTruthTable={truthTable}
+          onBuildInWorkbench={handleBuildCircuitFromKMap}
+        />
+      </div>
 
       {/* Modals */}
       <ExamplesModal

@@ -74,6 +74,15 @@ describe('computeTruthTableImageLayout', () => {
     expect(layout.rows).toHaveLength(4);
     expect(layout.footer.text).toBe('Digital Electronics Workbench');
 
+    const indexCol = layout.columns.find((c) => c.kind === 'index');
+    expect(indexCol?.label).toBe('m');
+    expect(layout.rows.map((r) => r.cells[0].text)).toEqual([
+      'm0',
+      'm1',
+      'm2',
+      'm3',
+    ]);
+
     const inputCols = layout.columns.filter((c) => c.kind === 'input');
     const outputCols = layout.columns.filter((c) => c.kind === 'output');
     expect(inputCols).toHaveLength(2);
@@ -116,6 +125,7 @@ describe('computeTruthTableImageLayout', () => {
     expect(layout.rows.length).toBeLessThanOrEqual(MAX_EXPORT_ROWS);
     expect(layout.rows).toHaveLength(64);
     expect(layout.rows[0].index).toBe(64);
+    expect(layout.rows[0].cells[0].text).toBe('m64');
     expect(layout.isPartialPage).toBe(true);
     expect(layout.resolvedSubtitle).toContain('2');
     expect(layout.resolvedSubtitle).toContain('128');

@@ -145,6 +145,72 @@ export interface Translations {
       TOO_MANY_GATES: string;
     };
   };
+  tools: {
+    workbench: string;
+    kmap: string;
+  };
+  kmap: {
+    title: string;
+    subtitle: string;
+    varsOption: string;
+    sopLabel: string;
+    posLabel: string;
+    importFromCircuit: string;
+    selectLedPrompt: string;
+    clear: string;
+    examples: string;
+    presetHomework: string;
+    preset3VarClass: string;
+    presetFourCorner: string;
+    presetDontCare: string;
+    tapCellHint: string;
+    truthTableHeading: string;
+    tapRowToToggle: string;
+    onesLabel: string;
+    zerosLabel: string;
+    tabFormula: string;
+    tabIndices: string;
+    solve: string;
+    apply: string;
+    mintermsInputLabel: string;
+    maxtermsInputLabel: string;
+    dontCareInputLabel: string;
+    optionalPlaceholder: string;
+    buildInWorkbench: string;
+    copyFormula: string;
+    stepsHeading: string;
+    step1Title: string;
+    step2Title: string;
+    step3Title: string;
+    step4Title: string;
+    groupingOnes: string;
+    groupingZeros: string;
+    termMappingHeading: string;
+    grayCodeNote: string;
+    countsSummary: string;
+    groupLabel: string;
+    cellsCount: string;
+    wrapAroundBadge: string;
+    usesDontCareBadge: string;
+    coveredCellsLabel: string;
+    eliminatedVarsLabel: string;
+    keptVarsLabel: string;
+    noneLabel: string;
+    posRuleNote: string;
+    resultTermLabel: string;
+    spotlightHint: string;
+    constantAllZeroSop: string;
+    constantAllOnePos: string;
+    constantFullMap: string;
+    errors: {
+      KMAP_VAR_COUNT_UNSUPPORTED: string;
+      invalidIndex: string;
+      importUnsupportedVars: string;
+      importNoOutputs: string;
+      importInvalidSignal: string;
+      buildFailed: string;
+    };
+  };
 }
 
 export const translations: Record<Locale, Translations> = {
@@ -313,6 +379,79 @@ export const translations: Record<Locale, Translations> = {
         TOO_MANY_GATES: 'Circuit exceeds maximum size ({limit} gates).',
       },
     },
+    tools: {
+      workbench: 'Workbench',
+      kmap: 'K-Map',
+    },
+    kmap: {
+      title: 'Karnaugh Map Studio',
+      subtitle: '2–4 variable SOP & POS minimizer with wrap-around loops',
+      varsOption: '{n} Vars',
+      sopLabel: 'SOP (1s)',
+      posLabel: 'POS (0s)',
+      importFromCircuit: 'Import from Circuit',
+      selectLedPrompt: 'Output LED:',
+      clear: 'Clear',
+      examples: 'Examples',
+      presetHomework: '4-Var Homework',
+      preset3VarClass: '3-Var Classroom',
+      presetFourCorner: '4-Corner Wrap',
+      presetDontCare: "3-Var Don't-Care (X)",
+      tapCellHint: 'Tap any cell to cycle: 0 → 1 → X',
+      truthTableHeading: 'Classroom Truth Table',
+      tapRowToToggle: 'Tap any row to toggle F: 0 → 1 → X',
+      onesLabel: '1s',
+      zerosLabel: '0s',
+      tabFormula: 'From Equation',
+      tabIndices: 'From Minterms / Maxterms',
+      solve: 'Solve',
+      apply: 'Apply',
+      mintermsInputLabel: 'Minterms (1s)',
+      maxtermsInputLabel: 'Maxterms (0s)',
+      dontCareInputLabel: "Don't-Cares (X)",
+      optionalPlaceholder: 'optional, e.g. 0, 1',
+      buildInWorkbench: 'Build in Workbench',
+      copyFormula: 'Copy Formula',
+      stepsHeading: 'Step-by-Step Textbook Solution',
+      step1Title: '1. Inputs & Target Cells',
+      step2Title: '2. Gray-Code K-Map Placement',
+      step3Title: '3. Group Formation (Loop by Loop)',
+      step4Title: '4. Final Minimized Expression',
+      groupingOnes: 'Grouping 1s (Sum of Products — SOP)',
+      groupingZeros: 'Grouping 0s (Product of Sums — POS)',
+      termMappingHeading: 'Term → Cell Mapping',
+      grayCodeNote:
+        'Adjacent rows/columns follow Gray code (00, 01, 11, 10) so only 1 bit changes per step—including opposite edges and all 4 corners.',
+      countsSummary: '{ones} ones · {zeros} zeros · {dontCares} X',
+      groupLabel: 'Group {n}',
+      cellsCount: '{count} cells',
+      wrapAroundBadge: 'Wrap-around',
+      usesDontCareBadge: 'Uses X',
+      coveredCellsLabel: 'Covered cells:',
+      eliminatedVarsLabel: 'Eliminated (changing):',
+      keptVarsLabel: 'Constant (kept):',
+      noneLabel: 'None',
+      posRuleNote: 'POS flipped rule: constant 0 = unbarred, constant 1 = barred',
+      resultTermLabel: 'Term:',
+      spotlightHint:
+        'Tap or hover a group card to spotlight its loop on the grid',
+      constantAllZeroSop: 'No 1s on the map — output is constantly 0.',
+      constantAllOnePos: 'No 0s on the map — output is constantly 1.',
+      constantFullMap:
+        'All cells combine into a single full-map group — output is constantly {value}.',
+      errors: {
+        KMAP_VAR_COUNT_UNSUPPORTED:
+          'K-Map supports 2 to 4 input variables (found {count}).',
+        invalidIndex: 'Invalid cell index "{token}" (valid range: 0–{max}).',
+        importUnsupportedVars:
+          'Workbench circuit needs 2 to 4 SPDT switches to import into K-Map.',
+        importNoOutputs:
+          'Add at least one LED output in Workbench before importing.',
+        importInvalidSignal:
+          'Selected LED has floating (X), shorted (E), or oscillating signals.',
+        buildFailed: 'Could not build a circuit from this expression.',
+      },
+    },
   },
   ckb: {
     appTitle: 'وۆرکبێنچی دیجیتاڵ',
@@ -479,6 +618,79 @@ export const translations: Record<Locale, Translations> = {
         TOO_MANY_VARS: 'ژمارەی گۆڕاوەکان زۆرە (زیاترین {limit}).',
         TOO_MANY_OPS: 'هاوکێشەکە زۆر درێژە (زیاترین {limit} کردار).',
         TOO_MANY_GATES: 'بازنەکە لە سنووری گەیتەکان تێدەپەڕێت ({limit} گەیت).',
+      },
+    },
+    tools: {
+      workbench: 'تاقیگە',
+      kmap: 'نەخشەی کارنۆ',
+    },
+    kmap: {
+      title: 'ستۆدیۆی نەخشەی کارنۆ',
+      subtitle: 'سادەکەرەوەی ٢–٤ گۆڕاو بۆ SOP و POS لەگەڵ ئەڵقەی لێوارەکان',
+      varsOption: '{n} گۆڕاو',
+      sopLabel: 'SOP (١کان)',
+      posLabel: 'POS (٠کان)',
+      importFromCircuit: 'هێنان لە بازنەوە',
+      selectLedPrompt: 'گڵۆپی دەرچوو:',
+      clear: 'سڕینەوە',
+      examples: 'نموونەکان',
+      presetHomework: 'ئەرکی ٤ گۆڕاو',
+      preset3VarClass: 'نموونەی پۆلی ٣ گۆڕاو',
+      presetFourCorner: '٤ گۆشە پێکەوە',
+      presetDontCare: '٣ گۆڕاو بێ-باک (X)',
+      tapCellHint: 'کلیک لە هەر خانەیەک بکە بۆ گۆڕین: 0 → 1 → X',
+      truthTableHeading: 'خشتەی ڕاستی پۆل',
+      tapRowToToggle: 'کلیک لە هەر ڕیزێک بکە بۆ گۆڕینی F: 0 → 1 → X',
+      onesLabel: '١کان',
+      zerosLabel: '٠کان',
+      tabFormula: 'لە هاوکێشەوە',
+      tabIndices: 'لە مینتێرم / ماکستێرمەوە',
+      solve: 'شیکارکردن',
+      apply: 'جێبەجێکردن',
+      mintermsInputLabel: 'مینتێرمەکان (١کان)',
+      maxtermsInputLabel: 'ماکستێرمەکان (٠کان)',
+      dontCareInputLabel: 'بێ-باکەکان (X)',
+      optionalPlaceholder: 'بژاردەیی، نموونە: 0, 1',
+      buildInWorkbench: 'دروستکردن لە تاقیگە',
+      copyFormula: 'کۆپیکردنی هاوکێشە',
+      stepsHeading: 'شیکارکردنی هەنگاو بە هەنگاو',
+      step1Title: '١. تێچووەکان و خانە ئامانجەکان',
+      step2Title: '٢. دانان لەسەر خشتەی کۆدی گڕەی',
+      step3Title: '٣. پێکهێنانی ئەڵقەکان',
+      step4Title: '٤. هاوکێشەی کۆتایی سادەکراو',
+      groupingOnes: 'ئەڵقەکردنی ١کان (SOP)',
+      groupingZeros: 'ئەڵقەکردنی ٠کان (POS)',
+      termMappingHeading: 'گەیاندنی بڕگە → خانە',
+      grayCodeNote:
+        'ستوون و ڕیزە تەنیشت یەکەکان کۆدی گڕەی (00, 01, 11, 10) پەیڕەو دەکەن تا لە هەر هەنگاوێکدا تەنها ١ بت بگۆڕێت، بە لێوارە بەرامبەرەکان و ٤ گۆشەکەشەوە.',
+      countsSummary: '{ones} یەک · {zeros} سفر · {dontCares} X',
+      groupLabel: 'ئەڵقەی {n}',
+      cellsCount: '{count} خانە',
+      wrapAroundBadge: 'لێوار پێچراو',
+      usesDontCareBadge: 'X بەکاردێنێت',
+      coveredCellsLabel: 'خانە داپۆشراوەکان:',
+      eliminatedVarsLabel: 'سڕدراوەکان (گۆڕاو):',
+      keptVarsLabel: 'جێگیرەکان (ماوە):',
+      noneLabel: 'هیچ',
+      posRuleNote: 'یاسای POS: نەگۆڕی 0 = بێ هێڵ، نەگۆڕی 1 = بە هێڵ',
+      resultTermLabel: 'بڕگە:',
+      spotlightHint:
+        'کلیک یان ماوس بخەرە سەر هەر ئەڵقەیەک بۆ دیاریکردنی لەسەر نەخشەکە',
+      constantAllZeroSop: 'هیچ ١ێک لەسەر نەخشەکە نییە — دەرچوو هەمیشە 0 دەبێت.',
+      constantAllOnePos: 'هیچ ٠ێک لەسەر نەخشەکە نییە — دەرچوو هەمیشە 1 دەبێت.',
+      constantFullMap:
+        'هەموو خانەکان پێکەوە یەک ئەڵقەی تەواو دروست دەکەن — دەرچوو هەمیشە {value} دەبێت.',
+      errors: {
+        KMAP_VAR_COUNT_UNSUPPORTED:
+          'نەخشەی کارنۆ تەنها پشتگیری ٢ بۆ ٤ گۆڕاو دەکات ({count} دۆزرایەوە).',
+        invalidIndex: 'ژمارەی خانەی هەڵە "{token}" (ماوەی دروست: 0–{max}).',
+        importUnsupportedVars:
+          'بازنەی تاقیگە پێویستی بە ٢ بۆ ٤ سویچی SPDT هەیە بۆ هێنانە ناو نەخشەی کارنۆ.',
+        importNoOutputs:
+          'لانیکەم یەک گڵۆپی LED لە تاقیگە زیاد بکە پێش هێنان.',
+        importInvalidSignal:
+          'گڵۆپە هەڵبژێردراوەکە سیگناڵی هەڵواسراو (X)، شۆرت (E)، یان ناجێگیری هەیە.',
+        buildFailed: 'نەتوانرا بازنە لەم هاوکێشەیەوە دروست بکرێت.',
       },
     },
   },
