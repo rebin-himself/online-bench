@@ -114,7 +114,7 @@ export interface Translations {
 export const translations: Record<Locale, Translations> = {
   en: {
     appTitle: 'Digital Workbench',
-    appSubtitle: 'EWB 5.12 Digital Logic',
+    appSubtitle: 'Digital Logic',
     truthTable: 'Truth Table',
     categories: {
       power: 'Power & Ground',
@@ -206,10 +206,10 @@ export const translations: Record<Locale, Translations> = {
     },
     examplesModal: {
       title: 'Example Lab Circuits',
-      subtitle: 'Load a verified EWB 5.12 circuit in 1 tap (Undo-safe)',
+      subtitle: 'Load a verified lab circuit in 1 tap (Undo-safe)',
       items: {
         'and-ewb': {
-          title: 'Classic 2-Input AND (EWB 5.12)',
+          title: 'Classic 2-Input AND',
           description:
             'Battery (VCC) & Ground (GND) wired to two SPDT switches, an AND gate, and an Indicator Light.',
         },
@@ -231,7 +231,7 @@ export const translations: Record<Locale, Translations> = {
     },
     quickStartSteps:
       '1. Place components  •  2. Tap pins to wire  •  3. Open Truth Table',
-    quickStartExamplesCta: 'Or load a ready-made EWB lab circuit:',
+    quickStartExamplesCta: 'Or load a ready-made lab circuit:',
     wiringHint:
       'Tap a pin, junction, or wire to connect • Tap empty space to cancel',
     savedIndicator: 'Saved',
@@ -243,7 +243,7 @@ export const translations: Record<Locale, Translations> = {
   },
   ckb: {
     appTitle: 'وۆرکبێنچی دیجیتاڵ',
-    appSubtitle: 'لۆجیکی دیجیتاڵی EWB 5.12',
+    appSubtitle: 'لۆجیکی دیجیتاڵ',
     truthTable: 'خشتەی ڕاستی',
     categories: {
       power: 'وزە و زەوی',
@@ -337,10 +337,10 @@ export const translations: Record<Locale, Translations> = {
     },
     examplesModal: {
       title: 'بازنە نموونەییەکانی تاقیگە',
-      subtitle: 'بازنەیەکی پەسەندکراوی EWB 5.12 بە یەک کلیک بکەرەوە',
+      subtitle: 'بازنەیەکی پەسەندکراوی تاقیگە بە یەک کلیک بکەرەوە',
       items: {
         'and-ewb': {
-          title: 'گەیتی AND دوو تێچوو (EWB 5.12)',
+          title: 'گەیتی AND دوو تێچوو',
           description:
             'پاتری (VCC) و زەوی (GND) بەستراون بە دوو سویچی SPDT و گەیتی AND و گڵۆپی نیشاندەر.',
         },

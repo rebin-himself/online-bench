@@ -39,7 +39,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
-    document.title = `${translations[locale].appTitle} — EWB 5.12`;
+    document.title = translations[locale].appTitle;
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     } catch {
