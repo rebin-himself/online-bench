@@ -1,5 +1,9 @@
 import type { SignalValue, TruthTableResult, TruthTableRow } from '../types/circuit';
-import type { AlgebraicExpressionLine } from './booleanAlgebra';
+import {
+  getOverbarDepth,
+  type AlgebraicExpressionLine,
+  type BooleanExprNode,
+} from './booleanAlgebra';
 
 export const MAX_EXPORT_ROWS = 64;
 export const TABLE_ROW_HEIGHT = 34;
@@ -56,9 +60,14 @@ export interface TruthTableLayoutRow {
 
 export interface TruthTableLayoutExpressionLine {
   outputId: string;
+  outputLabel: string;
   text: string;
+  ast: BooleanExprNode | null;
+  overbarDepth: number;
   x: number;
   y: number;
+  baselineY: number;
+  lineHeight: number;
 }
 
 export interface TruthTableImageLayout {
@@ -223,10 +232,28 @@ export function computeTruthTableImageLayout(
     });
   }
 
-  const exprList = (params.expressions ?? []).map((expr) => ({
-    outputId: expr.outputId,
-    text: `${expr.outputLabel} = ${expr.formula}`,
-  }));
+  const exprList = (params.expressions ?? []).map((expr) => {
+    const validAst =
+      expr.ast && !containsInvalidAstNode(expr.ast) ? expr.ast : null;
+    const depth = validAst ? getOverbarDepth(validAst) : 0;
+    const prefix = `${expr.outputLabel} = `;
+    const text = `${prefix}${expr.formula}`;
+    const measuredWidth = validAst
+      ? measure(prefix, FONT_EXPR) +
+        buildExprDrawBox(validAst, measure, FONT_EXPR).width
+      : measure(text, FONT_EXPR);
+    const lineHeight = Math.max(22, 18 + depth * 5);
+
+    return {
+      outputId: expr.outputId,
+      outputLabel: expr.outputLabel,
+      text,
+      ast: validAst,
+      overbarDepth: depth,
+      measuredWidth,
+      lineHeight,
+    };
+  });
 
   const titleW = measure(params.title, FONT_TITLE);
   const subtitleW = resolvedSubtitle
@@ -234,7 +261,7 @@ export function computeTruthTableImageLayout(
     : 0;
   const footerW = measure(footerText, FONT_FOOTER);
   const maxExprW = exprList.reduce(
-    (max, item) => Math.max(max, measure(item.text, FONT_EXPR) + 24),
+    (max, item) => Math.max(max, item.measuredWidth + 24),
     0,
   );
 
@@ -275,9 +302,12 @@ export function computeTruthTableImageLayout(
   const headerHeight = resolvedSubtitle ? 48 : 28;
   const headerGap = 12;
 
-  const exprLineHeight = 22;
+  const totalExprLinesHeight = exprList.reduce(
+    (sum, item) => sum + item.lineHeight,
+    0,
+  );
   const expressionsHeight =
-    exprList.length > 0 ? 10 + exprList.length * exprLineHeight + 10 : 0;
+    exprList.length > 0 ? 10 + totalExprLinesHeight + 10 : 0;
   const exprGap = expressionsHeight > 0 ? 12 : 0;
 
   const tableX = cardX + cardPadX;
@@ -322,18 +352,24 @@ export function computeTruthTableImageLayout(
         }
       : null;
 
-  const expressionLines: TruthTableLayoutExpressionLine[] = exprList.map(
-    (item, idx) => ({
+  const expressionLines: TruthTableLayoutExpressionLine[] = [];
+  let exprCursorY = (expressionsRect?.y ?? 0) + 10;
+  for (const item of exprList) {
+    const centerY = exprCursorY + item.lineHeight / 2;
+    const baselineY = exprCursorY + item.lineHeight - 6;
+    expressionLines.push({
       outputId: item.outputId,
+      outputLabel: item.outputLabel,
       text: item.text,
+      ast: item.ast,
+      overbarDepth: item.overbarDepth,
       x: tableX + 12,
-      y:
-        (expressionsRect?.y ?? 0) +
-        10 +
-        idx * exprLineHeight +
-        exprLineHeight / 2,
-    }),
-  );
+      y: centerY,
+      baselineY,
+      lineHeight: item.lineHeight,
+    });
+    exprCursorY += item.lineHeight;
+  }
 
   const rows: TruthTableLayoutRow[] = renderedRows.map((row, rowPos) => {
     const rowY = tableY + TABLE_HEADER_HEIGHT + rowPos * TABLE_ROW_HEIGHT;
@@ -534,6 +570,161 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+type ExprDrawBox =
+  | { kind: 'text'; text: string; width: number }
+  | { kind: 'overbar'; child: ExprDrawBox; width: number; depth: number }
+  | { kind: 'seq'; parts: ExprDrawBox[]; width: number };
+
+function containsInvalidAstNode(node: BooleanExprNode): boolean {
+  switch (node.kind) {
+    case 'invalid':
+      return true;
+    case 'not':
+      return containsInvalidAstNode(node.operand);
+    case 'gate':
+      return node.inputs.some(containsInvalidAstNode);
+    default:
+      return false;
+  }
+}
+
+function exprPrecedence(node: BooleanExprNode): number {
+  if (node.kind !== 'gate') return 4;
+  switch (node.op) {
+    case 'OR':
+      return 1;
+    case 'XOR':
+      return 2;
+    case 'AND':
+      return 3;
+    case 'NAND':
+    case 'NOR':
+    case 'XNOR':
+      return 4;
+  }
+}
+
+function buildSeqBox(parts: ExprDrawBox[]): ExprDrawBox {
+  const width = parts.reduce((sum, p) => sum + p.width, 0);
+  return { kind: 'seq', parts, width };
+}
+
+function buildExprDrawBox(
+  node: BooleanExprNode,
+  measure: (text: string, font: string) => number,
+  font: string,
+): ExprDrawBox {
+  const makeText = (text: string): ExprDrawBox => ({
+    kind: 'text',
+    text,
+    width: measure(text, font),
+  });
+
+  const buildInfix = (
+    op: 'AND' | 'OR' | 'XOR',
+    inputs: BooleanExprNode[],
+  ): ExprDrawBox => {
+    const parentPrec = op === 'OR' ? 1 : op === 'XOR' ? 2 : 3;
+    const sep = op === 'AND' ? ' * ' : op === 'OR' ? ' + ' : ' ⊕ ';
+    const parts: ExprDrawBox[] = [];
+
+    inputs.forEach((child, idx) => {
+      if (idx > 0) parts.push(makeText(sep));
+      const needsParens = exprPrecedence(child) < parentPrec;
+      if (needsParens) parts.push(makeText('('));
+      parts.push(buildExprDrawBox(child, measure, font));
+      if (needsParens) parts.push(makeText(')'));
+    });
+
+    return buildSeqBox(parts);
+  };
+
+  switch (node.kind) {
+    case 'const':
+      return makeText(node.value);
+    case 'var':
+      return makeText(node.label);
+    case 'invalid':
+      return makeText('?');
+    case 'not': {
+      const inner = node.operand;
+      const childBox =
+        inner.kind === 'gate' &&
+        (inner.op === 'AND' || inner.op === 'OR' || inner.op === 'XOR')
+          ? buildInfix(inner.op, inner.inputs)
+          : buildExprDrawBox(inner, measure, font);
+      return {
+        kind: 'overbar',
+        child: childBox,
+        width: childBox.width + 2,
+        depth: getOverbarDepth(node),
+      };
+    }
+    case 'gate': {
+      switch (node.op) {
+        case 'AND':
+        case 'OR':
+        case 'XOR':
+          return buildInfix(node.op, node.inputs);
+        case 'NAND':
+          return {
+            kind: 'overbar',
+            child: buildInfix('AND', node.inputs),
+            width: buildInfix('AND', node.inputs).width + 2,
+            depth: getOverbarDepth(node),
+          };
+        case 'NOR':
+          return {
+            kind: 'overbar',
+            child: buildInfix('OR', node.inputs),
+            width: buildInfix('OR', node.inputs).width + 2,
+            depth: getOverbarDepth(node),
+          };
+        case 'XNOR':
+          return {
+            kind: 'overbar',
+            child: buildInfix('XOR', node.inputs),
+            width: buildInfix('XOR', node.inputs).width + 2,
+            depth: getOverbarDepth(node),
+          };
+      }
+    }
+  }
+}
+
+function drawExprBox(
+  ctx: CanvasRenderingContext2D,
+  box: ExprDrawBox,
+  x: number,
+  baselineY: number,
+  color: string,
+): void {
+  switch (box.kind) {
+    case 'text':
+      ctx.fillStyle = color;
+      ctx.fillText(box.text, x, baselineY);
+      return;
+    case 'seq': {
+      let cursorX = x;
+      for (const part of box.parts) {
+        drawExprBox(ctx, part, cursorX, baselineY, color);
+        cursorX += part.width;
+      }
+      return;
+    }
+    case 'overbar': {
+      drawExprBox(ctx, box.child, x + 1, baselineY, color);
+      const barY = baselineY - (11 + (box.depth - 1) * 4);
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, barY);
+      ctx.lineTo(x + box.width - 0.5, barY);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  }
+}
+
 function hasRtlScript(text: string): boolean {
   return /[\u0600-\u06FF\u0750-\u077F]/.test(text);
 }
@@ -645,9 +836,25 @@ export async function renderTruthTableCanvas(
     ctx.textAlign = 'left';
     ctx.font = FONT_EXPR;
     ctx.fillStyle = palette.exprText;
+    const maxLineWidth = layout.expressionsRect.width - 20;
     for (const expr of layout.expressionLines) {
+      if (expr.ast && measureTextWidth) {
+        const prefix = `${expr.outputLabel} = `;
+        const prefixW = measureTextWidth(prefix, FONT_EXPR);
+        const box = buildExprDrawBox(expr.ast, measureTextWidth, FONT_EXPR);
+        if (prefixW + box.width <= maxLineWidth) {
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = palette.exprText;
+          ctx.fillText(prefix, expr.x, expr.baselineY);
+          drawExprBox(ctx, box, expr.x + prefixW, expr.baselineY, palette.exprText);
+          continue;
+        }
+      }
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = palette.exprText;
       ctx.fillText(expr.text, expr.x, expr.y);
     }
+    ctx.textBaseline = 'middle';
   }
 
   // Table clipped to rounded outer frame (strictly LTR)

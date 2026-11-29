@@ -36,6 +36,11 @@ import {
   type ComponentCategory,
 } from '../engine/componentDefs';
 import type { ExampleCircuit } from '../engine/examples';
+import { extractCircuitAlgebra } from '../engine/booleanAlgebra';
+import {
+  synthesizeCircuitFromFormula,
+  type SynthesizeCircuitResult,
+} from '../engine/booleanSynthesizer';
 import { simulateCircuit } from '../engine/simulator';
 import { generateTruthTable } from '../engine/truthTable';
 import { moveWireSegment } from '../engine/wireRouting';
@@ -55,6 +60,7 @@ import {
   SchematicCanvas,
   type SchematicCanvasHandle,
 } from './canvas/SchematicCanvas';
+import { AlgebraPanel } from './algebra/AlgebraPanel';
 import { TruthTablePanel } from './truthTable/TruthTablePanel';
 
 const CATEGORY_ORDER: ComponentCategory[] = [
@@ -103,7 +109,9 @@ export function AppShell() {
     null,
   );
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
-  const [isTruthTableOpen, setIsTruthTableOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<
+    'truth-table' | 'algebra' | null
+  >(null);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
   const [truthTablePage, setTruthTablePage] = useState(1);
@@ -113,6 +121,7 @@ export function AppShell() {
   const canvasRef = useRef<SchematicCanvasHandle>(null);
 
   const simulation = useMemo(() => simulateCircuit(circuit), [circuit]);
+  const circuitAlgebra = useMemo(() => extractCircuitAlgebra(circuit), [circuit]);
 
   const truthTable = useMemo(
     () =>
@@ -438,6 +447,30 @@ export function AppShell() {
     setIsClearDialogOpen(false);
   }, [applyEdit]);
 
+  const handleBuildCircuitFromFormula = useCallback(
+    (formula: string): SynthesizeCircuitResult => {
+      const res = synthesizeCircuitFromFormula(formula);
+      if (!res.ok) return res;
+
+      applyEdit(() => res.circuit);
+      canvasRef.current?.cancelWiring();
+      setSelectedComponentId(null);
+      setSelectedWireId(null);
+      setSelectedJunctionId(null);
+      setIsInspectorOpen(false);
+      setHighlightedComponentIds([]);
+      setTruthTablePage(1);
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        setActivePanel(null);
+      }
+      window.requestAnimationFrame(() => {
+        canvasRef.current?.fitView();
+      });
+      return res;
+    },
+    [applyEdit],
+  );
+
   // Global laptop keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -660,10 +693,32 @@ export function AppShell() {
 
           <button
             type="button"
-            onClick={() => setIsTruthTableOpen((prev) => !prev)}
-            aria-pressed={isTruthTableOpen}
+            onClick={() =>
+              setActivePanel((prev) => (prev === 'algebra' ? null : 'algebra'))
+            }
+            aria-pressed={activePanel === 'algebra'}
+            aria-label={t.algebra.title}
+            title={t.algebra.title}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] sm:min-h-[40px] ${
+              activePanel === 'algebra'
+                ? 'border-sky-600 bg-sky-600 text-white shadow-xs ring-2 ring-sky-500/25'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <span className="font-mono text-[12px] font-bold">f(x)</span>
+            <span className="hidden md:inline">{t.algebra.shortTitle}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActivePanel((prev) =>
+                prev === 'truth-table' ? null : 'truth-table',
+              )
+            }
+            aria-pressed={activePanel === 'truth-table'}
             className={`hidden min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-xs transition active:scale-[0.98] md:inline-flex ${
-              isTruthTableOpen
+              activePanel === 'truth-table'
                 ? 'bg-sky-700 text-white ring-2 ring-sky-500/30'
                 : 'bg-sky-600 text-white hover:bg-sky-700'
             }`}
@@ -732,6 +787,9 @@ export function AppShell() {
             selectedWireId={selectedWireId}
             selectedJunctionId={selectedJunctionId}
             isInspectorOpen={isInspectorOpen}
+            isDrawerOpen={activePanel !== null}
+            circuitAlgebra={circuitAlgebra}
+            onOpenAlgebra={() => setActivePanel('algebra')}
             highlightedComponentIds={highlightedComponentIds}
             onSelectComponent={handleSelectComponent}
             onSelectWire={handleSelectWire}
@@ -803,7 +861,7 @@ export function AppShell() {
             </button>
             <button
               type="button"
-              onClick={() => setIsTruthTableOpen(true)}
+              onClick={() => setActivePanel('truth-table')}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-sky-600 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-sky-700 active:scale-[0.96]"
             >
               <Table2 className="h-4 w-4 shrink-0" />
@@ -823,19 +881,29 @@ export function AppShell() {
           </div>
         </div>
 
-        {/* Truth Table Side Panel (Desktop) + Bottom Sheet (Mobile) */}
+        {/* Truth Table & Algebra Side Panel (Desktop) + Bottom Sheet (Mobile) */}
         <TruthTablePanel
-          isOpen={isTruthTableOpen}
+          isOpen={activePanel === 'truth-table'}
           table={truthTable}
           components={circuit.components}
           highlightedIds={highlightedComponentIds}
+          circuitAlgebra={circuitAlgebra}
           onClose={() => {
-            setIsTruthTableOpen(false);
+            setActivePanel(null);
             setHighlightedComponentIds([]);
           }}
+          onSwitchToAlgebra={() => setActivePanel('algebra')}
           onPageChange={setTruthTablePage}
           onSelectRow={handleApplySwitchStates}
           onHighlightComponents={setHighlightedComponentIds}
+        />
+
+        <AlgebraPanel
+          isOpen={activePanel === 'algebra'}
+          circuitAlgebra={circuitAlgebra}
+          onClose={() => setActivePanel(null)}
+          onSwitchToTruthTable={() => setActivePanel('truth-table')}
+          onBuildCircuit={handleBuildCircuitFromFormula}
         />
       </div>
 

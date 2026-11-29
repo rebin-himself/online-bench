@@ -174,4 +174,64 @@ describe('computeTruthTableImageLayout', () => {
       'C = A ⊕ B',
     ]);
   });
+
+  it('allocates extra overbar headroom and valid dimensions for nested overbar AST expressions', () => {
+    const table = generateTruthTable(makeAndCircuit());
+    const plainLayout = computeTruthTableImageLayout({
+      table,
+      theme: 'dark',
+      title: 'Truth Table',
+      expressions: [
+        {
+          outputId: 'ledY',
+          outputLabel: 'Y',
+          formula: 'A * B',
+          ast: {
+            kind: 'gate',
+            op: 'AND',
+            inputs: [
+              { kind: 'var', componentId: 'swA', label: 'A' },
+              { kind: 'var', componentId: 'swB', label: 'B' },
+            ],
+          },
+        },
+      ],
+    });
+
+    const nestedOverbarLayout = computeTruthTableImageLayout({
+      table,
+      theme: 'dark',
+      title: 'Truth Table',
+      expressions: [
+        {
+          outputId: 'ledY',
+          outputLabel: 'Y',
+          formula: "((A' * B))'",
+          ast: {
+            kind: 'gate',
+            op: 'NAND',
+            inputs: [
+              {
+                kind: 'not',
+                operand: { kind: 'var', componentId: 'swA', label: 'A' },
+              },
+              { kind: 'var', componentId: 'swB', label: 'B' },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(plainLayout.expressionLines[0].overbarDepth).toBe(0);
+    expect(nestedOverbarLayout.expressionLines[0].overbarDepth).toBe(2);
+    expect(nestedOverbarLayout.expressionLines[0].lineHeight).toBeGreaterThan(
+      plainLayout.expressionLines[0].lineHeight,
+    );
+    expect(nestedOverbarLayout.height).toBeGreaterThan(plainLayout.height);
+    expect(nestedOverbarLayout.width).toBeGreaterThan(200);
+    expect(
+      nestedOverbarLayout.expressionLines[0].baselineY -
+        (11 + (nestedOverbarLayout.expressionLines[0].overbarDepth - 1) * 4),
+    ).toBeGreaterThan(nestedOverbarLayout.expressionsRect!.y);
+  });
 });

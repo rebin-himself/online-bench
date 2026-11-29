@@ -11,6 +11,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { BookOpen, Maximize2, Minus, Plus, X } from 'lucide-react';
+import type { OutputAlgebraSummary } from '../../engine/booleanAlgebra';
 import { COMPONENT_DEFS } from '../../engine/componentDefs';
 import { EXAMPLE_CIRCUITS, type ExampleCircuit } from '../../engine/examples';
 import {
@@ -32,6 +33,7 @@ import type {
   SimulationResult,
   WireEndpoint,
 } from '../../types/circuit';
+import { BooleanEquationRow } from '../algebra/BooleanFormulaView';
 import { ComponentSymbol } from './ComponentSymbol';
 import { SelectionQuickBar } from './SelectionQuickBar';
 import { WireLayer, type WirePreviewState } from './WireLayer';
@@ -56,6 +58,9 @@ interface SchematicCanvasProps {
   selectedWireId: string | null;
   selectedJunctionId: string | null;
   isInspectorOpen: boolean;
+  isDrawerOpen?: boolean;
+  circuitAlgebra?: OutputAlgebraSummary[];
+  onOpenAlgebra?: () => void;
   highlightedComponentIds?: string[];
   onSelectComponent: (id: string | null) => void;
   onSelectWire: (id: string | null) => void;
@@ -168,6 +173,9 @@ export const SchematicCanvas = forwardRef<
     selectedWireId,
     selectedJunctionId,
     isInspectorOpen,
+    isDrawerOpen = false,
+    circuitAlgebra = [],
+    onOpenAlgebra,
     highlightedComponentIds = [],
     onSelectComponent,
     onSelectWire,
@@ -1182,6 +1190,54 @@ export const SchematicCanvas = forwardRef<
           </span>
         )}
       </div>
+
+      {/* Slim Live Floating Formula Pill */}
+      {!isDrawerOpen &&
+        !activeWireFrom &&
+        circuitAlgebra.length > 0 &&
+        onOpenAlgebra && (() => {
+          const primary =
+            circuitAlgebra.find(
+              (a) => a.structuralAst && a.structuralAst.kind !== 'invalid',
+            ) ?? circuitAlgebra[0];
+          const extraCount = circuitAlgebra.length - 1;
+          const displayAst = primary.simplifiedAst ?? primary.structuralAst;
+
+          if (!displayAst) return null;
+
+          return (
+            <button
+              type="button"
+              dir={dir}
+              onClick={onOpenAlgebra}
+              onPointerDown={(e) => e.stopPropagation()}
+              title={t.algebra.title}
+              className="absolute top-12 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-2.5 py-1 shadow-sm backdrop-blur-xs transition hover:border-sky-300 hover:bg-white active:scale-[0.98] md:top-3 md:max-w-[calc(100%-22rem)] dark:border-slate-700/90 dark:bg-slate-900/90 dark:hover:border-sky-700"
+            >
+              <span className="shrink-0 rounded-full bg-sky-500/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                f(x)
+              </span>
+              <div
+                dir="ltr"
+                className="min-w-0 overflow-x-auto whitespace-nowrap"
+              >
+                <BooleanEquationRow
+                  outputLabel={primary.outputLabel}
+                  ast={displayAst}
+                  className="text-[11px]"
+                />
+              </div>
+              {extraCount > 0 && (
+                <span
+                  dir="ltr"
+                  className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                >
+                  +{extraCount}
+                </span>
+              )}
+            </button>
+          );
+        })()}
 
       {/* Tap-to-Wire Guidance Banner */}
       {activeWireFrom && !isDragWiring && (

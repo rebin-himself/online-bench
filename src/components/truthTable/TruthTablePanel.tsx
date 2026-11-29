@@ -11,6 +11,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type {
+  AlgebraicExpressionLine,
+  OutputAlgebraSummary,
+} from '../../engine/booleanAlgebra';
 import {
   formatTruthTableCsv,
   formatTruthTableMarkdown,
@@ -30,7 +34,9 @@ interface TruthTablePanelProps {
   table: TruthTableResult;
   components: CircuitComponent[];
   highlightedIds: string[];
+  circuitAlgebra?: OutputAlgebraSummary[];
   onClose: () => void;
+  onSwitchToAlgebra?: () => void;
   onPageChange: (page: number) => void;
   onSelectRow: (inputs: Record<string, 0 | 1>) => void;
   onHighlightComponents: (componentIds: string[]) => void;
@@ -79,7 +85,9 @@ export function TruthTablePanel({
   table,
   components,
   highlightedIds,
+  circuitAlgebra = [],
   onClose,
+  onSwitchToAlgebra,
   onPageChange,
   onSelectRow,
   onHighlightComponents,
@@ -136,6 +144,20 @@ export function TruthTablePanel({
             .replace('{total}', String(table.totalRows))
         : undefined;
 
+      const expressions: AlgebraicExpressionLine[] = circuitAlgebra
+        .filter(
+          (item) =>
+            item.structuralAst &&
+            item.structuralAst.kind !== 'invalid' &&
+            Boolean(item.formatted?.structural),
+        )
+        .map((item) => ({
+          outputId: item.outputId,
+          outputLabel: item.outputLabel,
+          formula: item.formatted!.structural!,
+          ast: item.structuralAst,
+        }));
+
       await exportTruthTablePng({
         table,
         theme,
@@ -144,6 +166,7 @@ export function TruthTablePanel({
         pageRows: table.rows,
         currentPage: table.page,
         totalPages: table.totalPages,
+        expressions: expressions.length > 0 ? expressions : undefined,
       });
       setPngSaved(true);
     } catch {
@@ -201,31 +224,76 @@ export function TruthTablePanel({
   const panelBody = (
     <div dir={dir} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-            <Table2 className="h-4 w-4" />
+      {onSwitchToAlgebra ? (
+        <div className="flex shrink-0 flex-col border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2">
+            <div
+              role="tablist"
+              aria-label={t.truthTable}
+              className="flex min-w-0 flex-1 items-center rounded-xl bg-slate-100 p-1 dark:bg-slate-800/90"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-white px-2 text-xs font-semibold text-sky-700 shadow-xs dark:bg-slate-900 dark:text-sky-300"
+              >
+                <Table2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.truthTable}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                onClick={onSwitchToAlgebra}
+                className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              >
+                <span className="font-mono text-[11px] font-bold">f(x)</span>
+                <span className="truncate">{t.algebra.shortTitle}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.actions.close}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <div className="min-w-0 text-start">
-            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {t.truthTable}
-            </h2>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {table.inputComponents.length} {t.truthTablePanel.inputsLabel} ·{' '}
-              {table.outputComponents.length} {t.truthTablePanel.outputsLabel} ·{' '}
-              {table.totalRows} {t.truthTablePanel.rowsLabel}
-            </p>
-          </div>
+          <p className="px-4 pb-2 text-[11px] text-slate-500 dark:text-slate-400">
+            {table.inputComponents.length} {t.truthTablePanel.inputsLabel} ·{' '}
+            {table.outputComponents.length} {t.truthTablePanel.outputsLabel} ·{' '}
+            {table.totalRows} {t.truthTablePanel.rowsLabel}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t.actions.close}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      ) : (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Table2 className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 text-start">
+              <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.truthTable}
+              </h2>
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                {table.inputComponents.length} {t.truthTablePanel.inputsLabel} ·{' '}
+                {table.outputComponents.length} {t.truthTablePanel.outputsLabel} ·{' '}
+                {table.totalRows} {t.truthTablePanel.rowsLabel}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.actions.close}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Scrollable Content */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">

@@ -112,6 +112,39 @@ export interface Translations {
   emptyCanvasHint: string;
   ltrViewportBadge: string;
   componentsCount: string;
+  algebra: {
+    shortTitle: string;
+    title: string;
+    formula: string;
+    buildHeading: string;
+    liveHeading: string;
+    syntaxHint: string;
+    previewLabel: string;
+    presetsLabel: string;
+    buildCircuit: string;
+    emptyCircuitHint: string;
+    drawnEquation: string;
+    simplified: string;
+    copy: string;
+    edit: string;
+    useSimplified: string;
+    invalidReasons: {
+      FLOATING: string;
+      SHORT_CIRCUIT: string;
+      CYCLE: string;
+      UNSUPPORTED: string;
+    };
+    parseErrors: {
+      EMPTY: string;
+      UNEXPECTED_TOKEN: string;
+      MISSING_CLOSE_PAREN: string;
+      EXPECTED_OPERAND: string;
+      INVALID_OUTPUT_NAME: string;
+      TOO_MANY_VARS: string;
+      TOO_MANY_OPS: string;
+      TOO_MANY_GATES: string;
+    };
+  };
 }
 
 export const translations: Record<Locale, Translations> = {
@@ -246,6 +279,40 @@ export const translations: Record<Locale, Translations> = {
     emptyCanvasHint: 'Tap a component to place it on the canvas',
     ltrViewportBadge: 'LTR Schematic',
     componentsCount: 'parts',
+    algebra: {
+      shortTitle: 'Algebra',
+      title: 'Boolean Algebra',
+      formula: 'Formula',
+      buildHeading: 'Build from Formula',
+      liveHeading: 'Live Circuit Equations',
+      syntaxHint: "Use + for OR, * for AND, ' for NOT, or NAND / NOR / XOR",
+      previewLabel: 'Preview',
+      presetsLabel: 'Quick examples',
+      buildCircuit: 'Build Circuit',
+      emptyCircuitHint:
+        'Add an LED output to see its live Boolean equation, or type a formula above to build a circuit.',
+      drawnEquation: 'Circuit',
+      simplified: 'Simplified',
+      copy: 'Copy',
+      edit: 'Edit',
+      useSimplified: 'Use Simplified',
+      invalidReasons: {
+        FLOATING: 'Floating input',
+        SHORT_CIRCUIT: 'Short circuit',
+        CYCLE: 'Feedback loop',
+        UNSUPPORTED: 'Unsupported element',
+      },
+      parseErrors: {
+        EMPTY: 'Enter a Boolean formula first.',
+        UNEXPECTED_TOKEN: 'Unexpected symbol "{token}" in formula.',
+        MISSING_CLOSE_PAREN: 'Missing closing parenthesis.',
+        EXPECTED_OPERAND: 'Expected a variable or expression after operator.',
+        INVALID_OUTPUT_NAME: 'Invalid output name "{token}" before "=".',
+        TOO_MANY_VARS: 'Too many input variables (maximum {limit}).',
+        TOO_MANY_OPS: 'Expression is too long (maximum {limit} operations).',
+        TOO_MANY_GATES: 'Circuit exceeds maximum size ({limit} gates).',
+      },
+    },
   },
   ckb: {
     appTitle: 'وۆرکبێنچی دیجیتاڵ',
@@ -380,5 +447,39 @@ export const translations: Record<Locale, Translations> = {
     emptyCanvasHint: 'کلیک لە هەر پارچەیەک بکە بۆ دانانی لەسەر تەختەکە',
     ltrViewportBadge: 'بازنەی LTR',
     componentsCount: 'پارچە',
+    algebra: {
+      shortTitle: 'جەبر',
+      title: 'جەبری بوولی',
+      formula: 'هاوکێشە',
+      buildHeading: 'دروستکردن لە هاوکێشەوە',
+      liveHeading: 'هاوکێشەکانی بازنەکە',
+      syntaxHint: "نیشانەی + بۆ OR، * بۆ AND، ' بۆ NOT، یان NAND / NOR / XOR بەکاربهێنە",
+      previewLabel: 'پێشبینین',
+      presetsLabel: 'نموونە خێراکان',
+      buildCircuit: 'دروستکردنی بازنە',
+      emptyCircuitHint:
+        'گڵۆپێکی نیشاندەر (LED) زیاد بکە بۆ بینینی هاوکێشە بوولییەکەی، یان لە سەرەوە هاوکێشەیەک بنووسە بۆ دروستکردنی بازنە.',
+      drawnEquation: 'بازنە',
+      simplified: 'سادەکراو',
+      copy: 'کۆپی',
+      edit: 'دەستکاری',
+      useSimplified: 'بەکارهێنانی سادەکراو',
+      invalidReasons: {
+        FLOATING: 'تێچووی هەڵواسراو',
+        SHORT_CIRCUIT: 'شۆرتی کارەبایی',
+        CYCLE: 'سووڕی گەڕانەوە',
+        UNSUPPORTED: 'پارچەی نەناسراو',
+      },
+      parseErrors: {
+        EMPTY: 'سەرەتا هاوکێشەیەکی بوولی بنووسە.',
+        UNEXPECTED_TOKEN: 'نیشانەی نەگونجاو "{token}" لە هاوکێشەکەدا.',
+        MISSING_CLOSE_PAREN: 'کەوانەی داخستن لەبیرکراوە.',
+        EXPECTED_OPERAND: 'پێویستە گۆڕاو یان دەربڕینێک لە دوای کردارەکە هەبێت.',
+        INVALID_OUTPUT_NAME: 'ناوی دەرچووی نەگونجاو "{token}" پێش "=".',
+        TOO_MANY_VARS: 'ژمارەی گۆڕاوەکان زۆرە (زیاترین {limit}).',
+        TOO_MANY_OPS: 'هاوکێشەکە زۆر درێژە (زیاترین {limit} کردار).',
+        TOO_MANY_GATES: 'بازنەکە لە سنووری گەیتەکان تێدەپەڕێت ({limit} گەیت).',
+      },
+    },
   },
 };
