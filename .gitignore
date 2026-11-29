@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Production build & TS incremental cache
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environment & local overrides
+.env
+.env.*
+*.local
+
+# Cloudflare Wrangler
+.wrangler/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+coverage/
