@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react';
@@ -32,6 +33,7 @@ import type {
   WireEndpoint,
 } from '../../types/circuit';
 import { ComponentSymbol } from './ComponentSymbol';
+import { SelectionQuickBar } from './SelectionQuickBar';
 import { WireLayer, type WirePreviewState } from './WireLayer';
 
 const MIN_ZOOM = 0.35;
@@ -53,10 +55,19 @@ interface SchematicCanvasProps {
   selectedComponentId: string | null;
   selectedWireId: string | null;
   selectedJunctionId: string | null;
+  isInspectorOpen: boolean;
   highlightedComponentIds?: string[];
   onSelectComponent: (id: string | null) => void;
   onSelectWire: (id: string | null) => void;
   onSelectJunction: (id: string | null) => void;
+  onInspectComponent: (id: string) => void;
+  onInspectWire: (id: string) => void;
+  onInspectJunction: (id: string) => void;
+  onRotateComponent: (id: string) => void;
+  onDeleteComponent: (id: string) => void;
+  onAutoRouteWire: (wireId: string) => void;
+  onDeleteWire: (wireId: string) => void;
+  onDeleteJunction: (junctionId: string) => void;
   onPreviewMoveComponent: (id: string, x: number, y: number) => void;
   onPreviewMoveJunction: (id: string, x: number, y: number) => void;
   onPreviewMoveWireSegment: (
@@ -156,10 +167,19 @@ export const SchematicCanvas = forwardRef<
     selectedComponentId,
     selectedWireId,
     selectedJunctionId,
+    isInspectorOpen,
     highlightedComponentIds = [],
     onSelectComponent,
     onSelectWire,
     onSelectJunction,
+    onInspectComponent,
+    onInspectWire,
+    onInspectJunction,
+    onRotateComponent,
+    onDeleteComponent,
+    onAutoRouteWire,
+    onDeleteWire,
+    onDeleteJunction,
     onPreviewMoveComponent,
     onPreviewMoveJunction,
     onPreviewMoveWireSegment,
@@ -187,6 +207,8 @@ export const SchematicCanvas = forwardRef<
   );
   const [previewEndWorld, setPreviewEndWorld] = useState<Point | null>(null);
   const [isDragWiring, setIsDragWiring] = useState(false);
+  const [isDraggingItem, setIsDraggingItem] = useState(false);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
   const activePointersRef = useRef<
     Map<number, { clientX: number; clientY: number }>
@@ -199,6 +221,7 @@ export const SchematicCanvas = forwardRef<
     midX: number;
     midY: number;
   } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
 
   const routingKey = useMemo(() => {
     const comps = circuit.components
@@ -495,21 +518,132 @@ export const SchematicCanvas = forwardRef<
     };
   };
 
+  const tryCapturePointer = useCallback((pointerId: number) => {
+    try {
+      svgRef.current?.setPointerCapture(pointerId);
+    } catch {
+      // Ignore pointer capture errors on synthetic/disconnected pointers
+    }
+  }, []);
+
+  const tryReleasePointer = useCallback((pointerId: number) => {
+    try {
+      const svg = svgRef.current;
+      if (svg && svg.hasPointerCapture(pointerId)) {
+        svg.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore already-released pointers
+    }
+  }, []);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const resetPointerSession = useCallback(
+    (finalizeMovedDrag = false) => {
+      cancelLongPress();
+      const drag = dragRef.current;
+      dragRef.current = null;
+      setIsDraggingItem(false);
+      if (finalizeMovedDrag && drag?.hasMoved) {
+        onFinalizeDrag(drag.startSnapshot);
+      }
+      wireGestureRef.current = null;
+      panPrevRef.current = null;
+      pinchPrevRef.current = null;
+      setIsDragWiring(false);
+      for (const pointerId of activePointersRef.current.keys()) {
+        tryReleasePointer(pointerId);
+      }
+      activePointersRef.current.clear();
+    },
+    [cancelLongPress, onFinalizeDrag, tryReleasePointer],
+  );
+
+  useEffect(() => {
+    const onBlur = () => resetPointerSession(true);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetPointerSession(true);
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      cancelLongPress();
+    };
+  }, [resetPointerSession, cancelLongPress]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setContainerSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    updateSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
+  const enterPinchMode = () => {
+    cancelLongPress();
+    const drag = dragRef.current;
+    if (drag?.hasMoved) {
+      onFinalizeDrag(drag.startSnapshot);
+    }
+    dragRef.current = null;
+    wireGestureRef.current = null;
+    panPrevRef.current = null;
+    setIsDragWiring(false);
+    setIsDraggingItem(false);
+    pinchPrevRef.current = getTwoPointerMetrics();
+  };
+
+  const scheduleLongPress = (pointerId: number, onInspect: () => void) => {
+    cancelLongPress();
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      const currentDrag = dragRef.current;
+      if (
+        !currentDrag ||
+        currentDrag.pointerId !== pointerId ||
+        currentDrag.hasMoved ||
+        activePointersRef.current.size !== 1 ||
+        wireGestureRef.current !== null
+      ) {
+        return;
+      }
+      dragRef.current = null;
+      panPrevRef.current = null;
+      setIsDraggingItem(false);
+      onInspect();
+    }, 450);
+  };
+
   const handleSvgPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    cancelLongPress();
 
-    svgRef.current?.setPointerCapture(e.pointerId);
+    tryCapturePointer(e.pointerId);
     activePointersRef.current.set(e.pointerId, {
       clientX: e.clientX,
       clientY: e.clientY,
     });
 
-    if (activePointersRef.current.size === 2) {
-      dragRef.current = null;
-      wireGestureRef.current = null;
-      setIsDragWiring(false);
-      panPrevRef.current = null;
-      pinchPrevRef.current = getTwoPointerMetrics();
+    if (activePointersRef.current.size >= 2) {
+      enterPinchMode();
       return;
     }
 
@@ -531,19 +665,16 @@ export const SchematicCanvas = forwardRef<
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
+    cancelLongPress();
 
-    svgRef.current?.setPointerCapture(e.pointerId);
+    tryCapturePointer(e.pointerId);
     activePointersRef.current.set(e.pointerId, {
       clientX: e.clientX,
       clientY: e.clientY,
     });
 
     if (activePointersRef.current.size >= 2) {
-      dragRef.current = null;
-      wireGestureRef.current = null;
-      setIsDragWiring(false);
-      panPrevRef.current = null;
-      pinchPrevRef.current = getTwoPointerMetrics();
+      enterPinchMode();
       return;
     }
 
@@ -559,6 +690,7 @@ export const SchematicCanvas = forwardRef<
       hasMoved: false,
       startSnapshot: circuit,
     };
+    scheduleLongPress(e.pointerId, () => onInspectComponent(component.id));
   };
 
   const handlePinPointerDown = (
@@ -567,17 +699,16 @@ export const SchematicCanvas = forwardRef<
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
+    cancelLongPress();
 
-    svgRef.current?.setPointerCapture(e.pointerId);
+    tryCapturePointer(e.pointerId);
     activePointersRef.current.set(e.pointerId, {
       clientX: e.clientX,
       clientY: e.clientY,
     });
 
     if (activePointersRef.current.size >= 2) {
-      wireGestureRef.current = null;
-      setIsDragWiring(false);
-      pinchPrevRef.current = getTwoPointerMetrics();
+      enterPinchMode();
       return;
     }
 
@@ -588,7 +719,9 @@ export const SchematicCanvas = forwardRef<
       startClientY: e.clientY,
       isDragging: false,
     };
-    setPreviewEndWorld(clientToWorld(e.clientX, e.clientY));
+    setPreviewEndWorld(
+      e.pointerType === 'touch' ? null : clientToWorld(e.clientX, e.clientY),
+    );
   };
 
   const handleJunctionPointerDown = (
@@ -597,35 +730,30 @@ export const SchematicCanvas = forwardRef<
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
+    cancelLongPress();
 
-    svgRef.current?.setPointerCapture(e.pointerId);
+    // If already in tap-wiring mode, connect cleanly BEFORE capturing pointer!
+    if (activeWireFrom) {
+      const targetEp: WireEndpoint = {
+        kind: 'junction',
+        junctionId: junction.id,
+      };
+      if (!sameEndpoint(activeWireFrom, targetEp)) {
+        onAddWire(activeWireFrom, targetEp);
+      }
+      setActiveWireFrom(null);
+      setPreviewEndWorld(null);
+      return;
+    }
+
+    tryCapturePointer(e.pointerId);
     activePointersRef.current.set(e.pointerId, {
       clientX: e.clientX,
       clientY: e.clientY,
     });
 
     if (activePointersRef.current.size >= 2) {
-      dragRef.current = null;
-      wireGestureRef.current = null;
-      setIsDragWiring(false);
-      pinchPrevRef.current = getTwoPointerMetrics();
-      return;
-    }
-
-    // If already in tap-wiring mode, tapping a junction connects to it!
-    if (activeWireFrom) {
-      const targetEp: WireEndpoint = {
-        kind: 'junction',
-        junctionId: junction.id,
-      };
-      if (sameEndpoint(activeWireFrom, targetEp)) {
-        setActiveWireFrom(null);
-        setPreviewEndWorld(null);
-      } else {
-        onAddWire(activeWireFrom, targetEp);
-        setActiveWireFrom(null);
-        setPreviewEndWorld(null);
-      }
+      enterPinchMode();
       return;
     }
 
@@ -639,6 +767,7 @@ export const SchematicCanvas = forwardRef<
       hasMoved: false,
       startSnapshot: circuit,
     };
+    scheduleLongPress(e.pointerId, () => onInspectJunction(junction.id));
   };
 
   const handleWireSegmentPointerDown = (
@@ -649,6 +778,7 @@ export const SchematicCanvas = forwardRef<
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
+    cancelLongPress();
 
     // If in tap-wiring mode, tapping a wire splits it with a T-junction!
     if (activeWireFrom) {
@@ -672,15 +802,14 @@ export const SchematicCanvas = forwardRef<
       }
     }
 
-    svgRef.current?.setPointerCapture(e.pointerId);
+    tryCapturePointer(e.pointerId);
     activePointersRef.current.set(e.pointerId, {
       clientX: e.clientX,
       clientY: e.clientY,
     });
 
     if (activePointersRef.current.size >= 2) {
-      dragRef.current = null;
-      pinchPrevRef.current = getTwoPointerMetrics();
+      enterPinchMode();
       return;
     }
 
@@ -697,6 +826,31 @@ export const SchematicCanvas = forwardRef<
       startSnapshot: circuit,
       basePolyline: wirePaths.get(wireId) ?? [],
     };
+    scheduleLongPress(e.pointerId, () => onInspectWire(wireId));
+  };
+
+  const handleComponentContextMenu = (
+    _e: ReactMouseEvent<SVGGElement>,
+    component: CircuitComponent,
+  ) => {
+    resetPointerSession(false);
+    onInspectComponent(component.id);
+  };
+
+  const handleWireSegmentContextMenu = (
+    _e: ReactMouseEvent<SVGElement>,
+    wireId: string,
+  ) => {
+    resetPointerSession(false);
+    onInspectWire(wireId);
+  };
+
+  const handleJunctionContextMenu = (
+    _e: ReactMouseEvent<SVGGElement>,
+    junction: Junction,
+  ) => {
+    resetPointerSession(false);
+    onInspectJunction(junction.id);
   };
 
   const handleSvgPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -707,6 +861,7 @@ export const SchematicCanvas = forwardRef<
         e.clientY - wg.startClientY,
       );
       if (!wg.isDragging && distPx > 8) {
+        cancelLongPress();
         wg.isDragging = true;
         setIsDragWiring(true);
         setActiveWireFrom(wg.from);
@@ -718,7 +873,9 @@ export const SchematicCanvas = forwardRef<
     }
 
     if (activeWireFrom && activePointersRef.current.size === 0) {
-      setPreviewEndWorld(clientToWorld(e.clientX, e.clientY));
+      if (e.pointerType === 'mouse') {
+        setPreviewEndWorld(clientToWorld(e.clientX, e.clientY));
+      }
       return;
     }
 
@@ -763,7 +920,11 @@ export const SchematicCanvas = forwardRef<
       if (!drag.hasMoved && Math.hypot(dxPx, dyPx) < threshold) {
         return;
       }
-      drag.hasMoved = true;
+      if (!drag.hasMoved) {
+        cancelLongPress();
+        drag.hasMoved = true;
+        setIsDraggingItem(true);
+      }
 
       if (drag.kind === 'component') {
         onPreviewMoveComponent(
@@ -807,6 +968,8 @@ export const SchematicCanvas = forwardRef<
 
   const handleSvgPointerUpOrCancel = (e: ReactPointerEvent<SVGSVGElement>) => {
     activePointersRef.current.delete(e.pointerId);
+    tryReleasePointer(e.pointerId);
+    cancelLongPress();
 
     const wg = wireGestureRef.current;
     if (wg && wg.pointerId === e.pointerId) {
@@ -816,10 +979,12 @@ export const SchematicCanvas = forwardRef<
       if (e.type === 'pointercancel') {
         setActiveWireFrom(null);
         setPreviewEndWorld(null);
-        return;
-      }
-
-      if (wg.isDragging) {
+      } else if (e.type === 'lostpointercapture') {
+        if (wg.isDragging) {
+          setActiveWireFrom(null);
+          setPreviewEndWorld(null);
+        }
+      } else if (wg.isDragging) {
         const releaseWorld = clientToWorld(e.clientX, e.clientY);
         const targetEp = findNearestEndpoint(releaseWorld, wg.from);
         if (targetEp) {
@@ -836,7 +1001,11 @@ export const SchematicCanvas = forwardRef<
         // Pure tap on pin (<= 8px)
         if (!activeWireFrom) {
           setActiveWireFrom(wg.from);
-          setPreviewEndWorld(clientToWorld(e.clientX, e.clientY));
+          setPreviewEndWorld(
+            e.pointerType === 'touch'
+              ? null
+              : clientToWorld(e.clientX, e.clientY),
+          );
         } else if (sameEndpoint(activeWireFrom, wg.from)) {
           setActiveWireFrom(null);
           setPreviewEndWorld(null);
@@ -846,28 +1015,36 @@ export const SchematicCanvas = forwardRef<
           setPreviewEndWorld(null);
         }
       }
-      return;
     }
 
     const drag = dragRef.current;
     if (drag && drag.pointerId === e.pointerId) {
       dragRef.current = null;
+      setIsDraggingItem(false);
       if (drag.hasMoved) {
         onFinalizeDrag(drag.startSnapshot);
       }
     }
 
-    if (activePointersRef.current.size < 2) {
+    if (activePointersRef.current.size === 0) {
+      dragRef.current = null;
+      wireGestureRef.current = null;
+      panPrevRef.current = null;
       pinchPrevRef.current = null;
-    }
-    if (activePointersRef.current.size === 1) {
-      const [remaining] = Array.from(activePointersRef.current.values());
-      panPrevRef.current = {
-        clientX: remaining.clientX,
-        clientY: remaining.clientY,
-      };
+      setIsDragWiring(false);
+      setIsDraggingItem(false);
+    } else if (activePointersRef.current.size === 1) {
+      pinchPrevRef.current = null;
+      if (!dragRef.current && !wireGestureRef.current) {
+        const [remaining] = Array.from(activePointersRef.current.values());
+        panPrevRef.current = {
+          clientX: remaining.clientX,
+          clientY: remaining.clientY,
+        };
+      }
     } else {
       panPrevRef.current = null;
+      pinchPrevRef.current = getTwoPointerMetrics();
     }
   };
 
@@ -892,6 +1069,7 @@ export const SchematicCanvas = forwardRef<
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUpOrCancel}
         onPointerCancel={handleSvgPointerUpOrCancel}
+        onLostPointerCapture={handleSvgPointerUpOrCancel}
         onWheel={handleWheel}
       >
         <defs>
@@ -927,7 +1105,9 @@ export const SchematicCanvas = forwardRef<
             snappedTargetEndpoint={snappedTargetEndpoint}
             wirePreview={wirePreview}
             onSegmentPointerDown={handleWireSegmentPointerDown}
+            onSegmentContextMenu={handleWireSegmentContextMenu}
             onJunctionPointerDown={handleJunctionPointerDown}
+            onJunctionContextMenu={handleJunctionContextMenu}
           />
 
           <g data-layer="components">
@@ -956,6 +1136,7 @@ export const SchematicCanvas = forwardRef<
                   activeWireFrom={activeWireFrom}
                   snappedTargetEndpoint={snappedTargetEndpoint}
                   onPointerDown={handleComponentPointerDown}
+                  onContextMenu={handleComponentContextMenu}
                   onPinPointerDown={handlePinPointerDown}
                   onToggleSwitch={onToggleSwitch}
                 />
@@ -964,6 +1145,29 @@ export const SchematicCanvas = forwardRef<
           </g>
         </g>
       </svg>
+
+      <SelectionQuickBar
+        circuit={circuit}
+        wirePaths={wirePaths}
+        selectedComponentId={selectedComponentId}
+        selectedWireId={selectedWireId}
+        selectedJunctionId={selectedJunctionId}
+        isInspectorOpen={isInspectorOpen}
+        activeWireFrom={activeWireFrom}
+        isDraggingItem={isDraggingItem}
+        viewport={viewport}
+        containerSize={containerSize}
+        onRotateComponent={onRotateComponent}
+        onDeleteComponent={onDeleteComponent}
+        onAutoRouteWire={onAutoRouteWire}
+        onDeleteWire={onDeleteWire}
+        onDeleteJunction={onDeleteJunction}
+        onOpenInspector={() => {
+          if (selectedComponentId) onInspectComponent(selectedComponentId);
+          else if (selectedWireId) onInspectWire(selectedWireId);
+          else if (selectedJunctionId) onInspectJunction(selectedJunctionId);
+        }}
+      />
 
       {/* LTR Viewport Badge */}
       <div

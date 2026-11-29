@@ -51,6 +51,7 @@ export interface Translations {
     prevPage: string;
     nextPage: string;
     autoRoute: string;
+    properties: string;
   };
   inspector: {
     label: string;
@@ -160,6 +161,7 @@ export const translations: Record<Locale, Translations> = {
       prevPage: 'Prev',
       nextPage: 'Next',
       autoRoute: 'Auto-Route',
+      properties: 'Properties',
     },
     inspector: {
       label: 'Label',
@@ -288,6 +290,7 @@ export const translations: Record<Locale, Translations> = {
       prevPage: 'پێشوو',
       nextPage: 'دواتر',
       autoRoute: 'ڕێڕەوی خۆکار',
+      properties: 'تایبەتمەندییەکان',
     },
     inspector: {
       label: 'ناو',

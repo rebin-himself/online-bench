@@ -1,6 +1,10 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import { COMPONENT_DEFS, makePinKey } from '../../engine/componentDefs';
 import { getPinLocalPosition } from '../../engine/geometry';
+import { getPinOutwardNormal } from '../../engine/wireRouting';
 import type {
   CircuitComponent,
   PinRef,
@@ -18,6 +22,10 @@ interface ComponentSymbolProps {
   snappedTargetEndpoint: WireEndpoint | null;
   onPointerDown: (
     e: ReactPointerEvent<SVGGElement>,
+    component: CircuitComponent,
+  ) => void;
+  onContextMenu?: (
+    e: ReactMouseEvent<SVGGElement>,
     component: CircuitComponent,
   ) => void;
   onPinPointerDown: (
@@ -58,6 +66,7 @@ export function ComponentSymbol({
   activeWireFrom,
   snappedTargetEndpoint,
   onPointerDown,
+  onContextMenu,
   onPinPointerDown,
   onToggleSwitch,
 }: ComponentSymbolProps) {
@@ -373,14 +382,33 @@ export function ComponentSymbol({
   const labelY =
     type === 'VCC' ? 4 : type === 'GND' ? 28 : type === 'SPDT' ? -36 : -34;
 
+  const bodyHitRect =
+    component.type === 'VCC'
+      ? { x: -26, y: -24, width: 52, height: 48 }
+      : component.type === 'GND'
+        ? { x: -26, y: -22, width: 52, height: 48 }
+        : { x: -26, y: -26, width: 52, height: 52 };
+
   return (
     <g
       transform={`translate(${x}, ${y})`}
       onPointerDown={(e) => onPointerDown(e, component)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu?.(e, component);
+      }}
       className="cursor-grab active:cursor-grabbing select-none"
     >
-      {/* Generous invisible hit-target for touch dragging */}
-      <rect x={-34} y={-34} width={68} height={68} fill="transparent" />
+      {/* Hit-target for body dragging without overlapping outward pin targets */}
+      <rect
+        x={bodyHitRect.x}
+        y={bodyHitRect.y}
+        width={bodyHitRect.width}
+        height={bodyHitRect.height}
+        transform={rotation !== 0 ? `rotate(${rotation})` : undefined}
+        fill="transparent"
+      />
 
       {/* Diagnostic highlight ring */}
       {diagnosticHighlight && (
@@ -430,6 +458,10 @@ export function ComponentSymbol({
             pinRef,
           );
 
+          const localOutward = getPinOutwardNormal(
+            { ...component, rotation: 0 },
+            pinId,
+          );
           return (
             <g
               key={pinId}
@@ -441,8 +473,13 @@ export function ComponentSymbol({
                 onPinPointerDown(e, pinRef);
               }}
             >
-              {/* >= 44px touch target */}
-              <circle cx={0} cy={0} r={22} fill="transparent" />
+              {/* Outward-offset touch target to stay clear of body drag hitbox */}
+              <circle
+                cx={localOutward.dx * 6}
+                cy={localOutward.dy * 6}
+                r={20}
+                fill="transparent"
+              />
 
               {isSource && (
                 <>

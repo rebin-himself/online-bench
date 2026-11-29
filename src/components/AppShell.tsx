@@ -102,6 +102,7 @@ export function AppShell() {
   const [selectedJunctionId, setSelectedJunctionId] = useState<string | null>(
     null,
   );
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isTruthTableOpen, setIsTruthTableOpen] = useState(false);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
@@ -175,18 +176,21 @@ export function AppShell() {
       !circuit.components.some((c) => c.id === selectedComponentId)
     ) {
       setSelectedComponentId(null);
+      setIsInspectorOpen(false);
     }
     if (
       selectedWireId &&
       !circuit.wires.some((w) => w.id === selectedWireId)
     ) {
       setSelectedWireId(null);
+      setIsInspectorOpen(false);
     }
     if (
       selectedJunctionId &&
       !circuit.junctions.some((j) => j.id === selectedJunctionId)
     ) {
       setSelectedJunctionId(null);
+      setIsInspectorOpen(false);
     }
   }, [
     circuit.components,
@@ -202,6 +206,7 @@ export function AppShell() {
 
   const handleSelectComponent = useCallback((id: string | null) => {
     setSelectedComponentId(id);
+    setIsInspectorOpen(false);
     if (id !== null) {
       setSelectedWireId(null);
       setSelectedJunctionId(null);
@@ -210,6 +215,7 @@ export function AppShell() {
 
   const handleSelectWire = useCallback((id: string | null) => {
     setSelectedWireId(id);
+    setIsInspectorOpen(false);
     if (id !== null) {
       setSelectedComponentId(null);
       setSelectedJunctionId(null);
@@ -218,10 +224,32 @@ export function AppShell() {
 
   const handleSelectJunction = useCallback((id: string | null) => {
     setSelectedJunctionId(id);
+    setIsInspectorOpen(false);
     if (id !== null) {
       setSelectedComponentId(null);
       setSelectedWireId(null);
     }
+  }, []);
+
+  const handleInspectComponent = useCallback((id: string) => {
+    setSelectedComponentId(id);
+    setSelectedWireId(null);
+    setSelectedJunctionId(null);
+    setIsInspectorOpen(true);
+  }, []);
+
+  const handleInspectWire = useCallback((id: string) => {
+    setSelectedWireId(id);
+    setSelectedComponentId(null);
+    setSelectedJunctionId(null);
+    setIsInspectorOpen(true);
+  }, []);
+
+  const handleInspectJunction = useCallback((id: string) => {
+    setSelectedJunctionId(id);
+    setSelectedComponentId(null);
+    setSelectedWireId(null);
+    setIsInspectorOpen(true);
   }, []);
 
   const handlePlaceComponent = useCallback(
@@ -327,7 +355,13 @@ export function AppShell() {
   const handleDeleteComponent = useCallback(
     (id: string) => {
       applyEdit((prev) => deleteComponent(prev, id));
-      setSelectedComponentId((cur) => (cur === id ? null : cur));
+      setSelectedComponentId((cur) => {
+        if (cur === id) {
+          setIsInspectorOpen(false);
+          return null;
+        }
+        return cur;
+      });
     },
     [applyEdit],
   );
@@ -342,7 +376,13 @@ export function AppShell() {
   const handleDeleteWire = useCallback(
     (wireId: string) => {
       applyEdit((prev) => deleteWire(prev, wireId));
-      setSelectedWireId((cur) => (cur === wireId ? null : cur));
+      setSelectedWireId((cur) => {
+        if (cur === wireId) {
+          setIsInspectorOpen(false);
+          return null;
+        }
+        return cur;
+      });
     },
     [applyEdit],
   );
@@ -350,7 +390,13 @@ export function AppShell() {
   const handleDeleteJunction = useCallback(
     (junctionId: string) => {
       applyEdit((prev) => deleteJunction(prev, junctionId));
-      setSelectedJunctionId((cur) => (cur === junctionId ? null : cur));
+      setSelectedJunctionId((cur) => {
+        if (cur === junctionId) {
+          setIsInspectorOpen(false);
+          return null;
+        }
+        return cur;
+      });
     },
     [applyEdit],
   );
@@ -369,6 +415,7 @@ export function AppShell() {
       setSelectedComponentId(null);
       setSelectedWireId(null);
       setSelectedJunctionId(null);
+      setIsInspectorOpen(false);
       setHighlightedComponentIds([]);
       setTruthTablePage(1);
       setIsExamplesOpen(false);
@@ -385,6 +432,7 @@ export function AppShell() {
     setSelectedComponentId(null);
     setSelectedWireId(null);
     setSelectedJunctionId(null);
+    setIsInspectorOpen(false);
     setHighlightedComponentIds([]);
     setTruthTablePage(1);
     setIsClearDialogOpen(false);
@@ -435,6 +483,7 @@ export function AppShell() {
         setSelectedComponentId(null);
         setSelectedWireId(null);
         setSelectedJunctionId(null);
+        setIsInspectorOpen(false);
         setHighlightedComponentIds([]);
         return;
       }
@@ -682,10 +731,19 @@ export function AppShell() {
             selectedComponentId={selectedComponentId}
             selectedWireId={selectedWireId}
             selectedJunctionId={selectedJunctionId}
+            isInspectorOpen={isInspectorOpen}
             highlightedComponentIds={highlightedComponentIds}
             onSelectComponent={handleSelectComponent}
             onSelectWire={handleSelectWire}
             onSelectJunction={handleSelectJunction}
+            onInspectComponent={handleInspectComponent}
+            onInspectWire={handleInspectWire}
+            onInspectJunction={handleInspectJunction}
+            onRotateComponent={handleRotateComponent}
+            onDeleteComponent={handleDeleteComponent}
+            onAutoRouteWire={handleAutoRouteWire}
+            onDeleteWire={handleDeleteWire}
+            onDeleteJunction={handleDeleteJunction}
             onPreviewMoveComponent={handlePreviewMoveComponent}
             onPreviewMoveJunction={handlePreviewMoveJunction}
             onPreviewMoveWireSegment={handlePreviewMoveWireSegment}
@@ -696,23 +754,21 @@ export function AppShell() {
             onLoadExample={handleLoadExample}
           />
 
-          <ComponentInspector
-            component={selectedComponent}
-            selectedWire={selectedWireInfo}
-            selectedJunction={selectedJunctionInfo}
-            onUpdateComponent={handleUpdateComponent}
-            onToggleSwitch={handleToggleSwitch}
-            onRotateComponent={handleRotateComponent}
-            onDeleteComponent={handleDeleteComponent}
-            onAutoRouteWire={handleAutoRouteWire}
-            onDeleteWire={handleDeleteWire}
-            onDeleteJunction={handleDeleteJunction}
-            onClose={() => {
-              setSelectedComponentId(null);
-              setSelectedWireId(null);
-              setSelectedJunctionId(null);
-            }}
-          />
+          {isInspectorOpen && (
+            <ComponentInspector
+              component={selectedComponent}
+              selectedWire={selectedWireInfo}
+              selectedJunction={selectedJunctionInfo}
+              onUpdateComponent={handleUpdateComponent}
+              onToggleSwitch={handleToggleSwitch}
+              onRotateComponent={handleRotateComponent}
+              onDeleteComponent={handleDeleteComponent}
+              onAutoRouteWire={handleAutoRouteWire}
+              onDeleteWire={handleDeleteWire}
+              onDeleteJunction={handleDeleteJunction}
+              onClose={() => setIsInspectorOpen(false)}
+            />
+          )}
 
           {/* Mobile Floating Action Pill */}
           <div className="absolute bottom-3 end-3 z-10 flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur-xs md:hidden dark:border-slate-700 dark:bg-slate-900/95">

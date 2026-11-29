@@ -1,4 +1,8 @@
-import { useMemo, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useMemo,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { isGateType, makePinKey } from '../../engine/componentDefs';
 import { type Point } from '../../engine/geometry';
 import {
@@ -38,8 +42,16 @@ interface WireLayerProps {
     segmentIndex: number,
     orientation: 'h' | 'v',
   ) => void;
+  onSegmentContextMenu?: (
+    e: ReactMouseEvent<SVGElement>,
+    wireId: string,
+  ) => void;
   onJunctionPointerDown: (
     e: ReactPointerEvent<SVGGElement>,
+    junction: Junction,
+  ) => void;
+  onJunctionContextMenu?: (
+    e: ReactMouseEvent<SVGGElement>,
     junction: Junction,
   ) => void;
 }
@@ -187,7 +199,9 @@ export function WireLayer({
   snappedTargetEndpoint,
   wirePreview,
   onSegmentPointerDown,
+  onSegmentContextMenu,
   onJunctionPointerDown,
+  onJunctionContextMenu,
 }: WireLayerProps) {
   const junctions = computeJunctionPoints(circuit, simulation);
   const isWiringMode = Boolean(activeWireFrom || wirePreview);
@@ -393,6 +407,11 @@ export function WireLayer({
                       isHoriz ? 'h' : 'v',
                     );
                   }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onSegmentContextMenu?.(e, wire.id);
+                  }}
                 />
               );
             })}
@@ -422,6 +441,11 @@ export function WireLayer({
                         segIdx,
                         isHoriz ? 'h' : 'v',
                       );
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSegmentContextMenu?.(e, wire.id);
                     }}
                   >
                     <circle cx={0} cy={0} r={20} fill="transparent" />
@@ -478,6 +502,11 @@ export function WireLayer({
               if (e.pointerType === 'mouse' && e.button !== 0) return;
               e.stopPropagation();
               onJunctionPointerDown(e, juncObj);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onJunctionContextMenu?.(e, juncObj);
             }}
           >
             {/* >= 44px touch target */}
