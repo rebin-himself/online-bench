@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RotateCw, SlidersHorizontal, Trash2, Wand2 } from 'lucide-react';
 import type { Point } from '../../engine/geometry';
 import { useI18n } from '../../i18n/I18nContext';
@@ -118,6 +119,27 @@ export function SelectionQuickBar({
   const deleteButtonClass =
     'inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 active:scale-[0.94] dark:text-rose-400 dark:hover:bg-rose-950/60';
 
+  const renderPill = (
+    pos: { left: number; top: number },
+    children: ReactNode,
+  ) => (
+    <div
+      role="toolbar"
+      aria-label={t.actions.properties}
+      dir={dir}
+      style={{ left: pos.left, top: pos.top }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-slate-200/90 bg-white/95 p-1 shadow-lg backdrop-blur-xs select-none dark:border-slate-700/90 dark:bg-slate-900/95"
+    >
+      {children}
+    </div>
+  );
+
   if (selectedComponentId) {
     const comp = circuit.components.find((c) => c.id === selectedComponentId);
     if (!comp) return null;
@@ -133,18 +155,9 @@ export function SelectionQuickBar({
       containerSize.height,
     );
 
-    return (
-      <div
-        dir={dir}
-        style={{ left: pos.left, top: pos.top }}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-slate-200/90 bg-white/95 p-1 shadow-lg backdrop-blur-xs select-none dark:border-slate-700/90 dark:bg-slate-900/95"
-      >
+    return renderPill(
+      pos,
+      <>
         <button
           type="button"
           onClick={() => onRotateComponent(comp.id)}
@@ -172,7 +185,7 @@ export function SelectionQuickBar({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-      </div>
+      </>,
     );
   }
 
@@ -194,18 +207,9 @@ export function SelectionQuickBar({
       containerSize.height,
     );
 
-    return (
-      <div
-        dir={dir}
-        style={{ left: pos.left, top: pos.top }}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-slate-200/90 bg-white/95 p-1 shadow-lg backdrop-blur-xs select-none dark:border-slate-700/90 dark:bg-slate-900/95"
-      >
+    return renderPill(
+      pos,
+      <>
         {hasManualWaypoints && (
           <button
             type="button"
@@ -235,7 +239,7 @@ export function SelectionQuickBar({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-      </div>
+      </>,
     );
   }
 
@@ -254,18 +258,9 @@ export function SelectionQuickBar({
       containerSize.height,
     );
 
-    return (
-      <div
-        dir={dir}
-        style={{ left: pos.left, top: pos.top }}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-slate-200/90 bg-white/95 p-1 shadow-lg backdrop-blur-xs select-none dark:border-slate-700/90 dark:bg-slate-900/95"
-      >
+    return renderPill(
+      pos,
+      <>
         <button
           type="button"
           onClick={onOpenInspector}
@@ -284,7 +279,7 @@ export function SelectionQuickBar({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-      </div>
+      </>,
     );
   }
 
