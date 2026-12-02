@@ -1212,7 +1212,7 @@ export const SchematicCanvas = forwardRef<
               onClick={onOpenAlgebra}
               onPointerDown={(e) => e.stopPropagation()}
               title={t.algebra.title}
-              className="absolute top-12 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-2.5 py-1 shadow-sm backdrop-blur-xs transition hover:border-sky-300 hover:bg-white active:scale-[0.98] md:top-3 md:max-w-[calc(100%-22rem)] dark:border-slate-700/90 dark:bg-slate-900/90 dark:hover:border-sky-700"
+              className="absolute top-12 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-2.5 py-1 shadow-sm backdrop-blur-xs transition hover:border-sky-300 hover:bg-white active:scale-[0.98] md:top-3 md:max-w-[calc(100%-22rem)] dark:border-slate-700/90 dark:bg-slate-900/90 dark:hover:border-sky-700 dark:hover:bg-slate-900"
             >
               <span className="shrink-0 rounded-full bg-sky-500/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
                 f(x)
